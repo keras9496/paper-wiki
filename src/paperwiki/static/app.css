@@ -931,3 +931,30 @@ button.ev-statement:hover { color: var(--accent); }
   .study-both .study-pdf { position: static; height: 70vh; }
   .study-both .study-text { max-height: none; }
 }
+
+/* ── 프로젝트 · 다음에 읽을 문헌 ── */
+.project-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 22px; }
+.project-bar .cite-label { align-self: center; }
+.project-bar + .actions { margin-top: 14px; }
+.project-tools { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; }
+.chip.on { background: var(--accent); color: #f4f6fd; }
+.chip.on .n { color: rgba(244, 246, 253, 0.74); }
+.chip.proj { background: var(--accent-soft); color: var(--accent); font-size: 0.8rem; padding: 1px 9px; }
+span.chip.proj { cursor: default; }
+.chips.proj { margin-top: 6px; }
+.table th.pick, .table td.pick { width: 36px; padding-right: 0; cursor: default; }
+.table td.pick input, .table th.pick input, .check input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+.table td.rank { color: var(--ink-3); font-weight: 650; }
+.table td.src .link-btn { padding: 0; }
+.bulk-bar { position: sticky; bottom: 20px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; width: fit-content; max-width: 100%; margin: 20px auto 0; padding: 10px 16px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow-2); font-size: 0.9rem; }
+.check-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; }
+.check { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 7px; cursor: pointer; }
+.check:hover { background: var(--bg); }
+.aside-card .check { padding: 5px 0; font-size: 0.92rem; }
+.aside-card .check:hover { background: none; }
+.drop-option select.input { min-width: 180px; }
+
+/* 지도: 주제 수를 줄여 볼 때, 지도에 올리지 않은 주제는 계층 개요에 옅게 남는다 */
+.ov-row.off .ov-name { color: var(--ink-3); font-weight: 500; }
+.ov-row.off .ov-bar { opacity: 0.45; }
+.map-scope { display: inline-flex; align-items: center; gap: 8px; }

@@ -10,6 +10,17 @@
   {% else %}
   <p class="lead">키워드 이름과 별칭, 주장 문장, 문헌 제목·저자에서 찾습니다. 주장을 찾으면 그 주장에 인용된 문헌이 함께 나옵니다.</p>
   {% endif %}
+  {% if projects %}
+  <div class="project-bar">
+    <span class="cite-label">찾는 범위</span>
+    <div class="chips">
+      <a class="chip {{ 'on' if not scope_id }}" href="/search?q={{ q | urlencode }}">위키 전체</a>
+      {% for p in projects %}<a class="chip {{ 'on' if scope_id == p.id }}" href="/search?q={{ q | urlencode }}&amp;project={{ p.id }}">{{ p.name }}</a>{% endfor %}
+      {% if unfiled %}<a class="chip {{ 'on' if scope_id == 'none' }}" href="/search?q={{ q | urlencode }}&amp;project=none">미분류</a>{% endif %}
+    </div>
+    {% if scope_id %}<span class="hint">이 범위의 논문이 한 주장과, 그 논문들이 인용한 문헌에서만 찾았습니다.</span>{% endif %}
+  </div>
+  {% endif %}
 </header>
 
 {% if results %}

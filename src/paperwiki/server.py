@@ -319,6 +319,7 @@ def inbox_page(request: Request):
         pdf_dir=str(vault.pdf_dir),
         skill=integration.status(str(vault.root)),
         langs=study.LANGS,
+        projects=list(vault.projects().values()),
     )
 
 
@@ -396,30 +397,66 @@ def wiki_page(request: Request):
 
 PAPER_SORTS = {
     "recent": lambda r: (r["status"] != "read", [-ord(ch) for ch in r["added"]], r["cite"].casefold()),
-    "cited": lambda r: (-r["cited_by"], -r["cited_claims"], r["cite"].casefold()),
+    "cited": wiki.by_cited,
     "directions": lambda r: (-r["directions"], -r["cited_claims"], r["cite"].casefold()),
     "claims": lambda r: (-r["cited_claims"], -r["cited_by"], r["cite"].casefold()),
 }
+NEXT_TOPS = (10, 15, 20)  # 다음에 읽을 문헌: 상위 몇 편을 볼지
+
+
+def _page_scope(vault: Vault, project: str) -> str | None:
+    """주소의 project 값을 범위로. 지워진 프로젝트를 가리키는 옛 주소는 위키 전체로 본다 (화면을 오류로 만들지 않는다)."""
+    try:
+        return wiki.resolve_project(vault, project)
+    except WikiError:
+        return None
+
+
+def _scope_ctx(vault: Vault, scope: str | None) -> dict:
+    """프로젝트로 좁힐 수 있는 화면(문헌 · 지도 · 검색)이 함께 쓰는 값."""
+    view = wiki.projects_view(vault)
+    names = {p["id"]: p["name"] for p in view["projects"]}
+    return {
+        "projects": view["projects"],
+        "unfiled": view["unfiled"],
+        "scope_id": scope or "",
+        "scope_name": "미분류" if scope == wiki.UNFILED else names.get(scope, ""),
+        "scope_q": f"&project={scope}" if scope else "",  # 다른 주소에 덧붙이는 조각 (id 는 글자·숫자뿐이라 그대로 쓴다)
+    }
 
 
 @app.get("/papers")
-def papers_page(request: Request, kind: str = "all", sort: str = ""):
+def papers_page(request: Request, kind: str = "all", sort: str = "", project: str = "", top: str = ""):
     if vault_state()[0] != "ok":
         return RedirectResponse("/settings", status_code=302)
     vault = need_vault()
     onto = vault.ontology()
-    rows = wiki.paper_rows(vault)
-    totals = {"all": len(rows), "read": sum(1 for r in rows if r["status"] == "read")}
-    totals["cited"] = totals["all"] - totals["read"]
-    kind = kind if kind in ("all", "read", "cited") else "all"
-    sort = sort if sort in PAPER_SORTS else ("recent" if kind == "read" else "cited")
-    if kind != "all":
-        rows = [r for r in rows if r["status"] == kind]
-    rows.sort(key=PAPER_SORTS[sort])
-    for r in rows:
+    scope = _page_scope(vault, project)
+    ctx = _scope_ctx(vault, scope)
+    names = {p["id"]: p["name"] for p in ctx["projects"]}
+    kind = kind if kind in ("all", "read", "cited", "next") else "all"
+    listing = wiki.reading_list(vault, scope)  # 다음에 읽을 문헌 (건수는 어느 탭에서나 보인다)
+    rows = wiki.paper_rows(vault, scope)
+    totals = {"all": len(rows), "read": sum(1 for r in rows if r["member"]), "cited": sum(1 for r in rows if r["status"] == "cited"), "next": listing["total"]}
+    skipped = []
+    if kind == "next":
+        top_n = int(top) if top.isdigit() and int(top) in NEXT_TOPS else (0 if top == "all" else NEXT_TOPS[0])
+        rows = listing["rows"][:top_n] if top_n else listing["rows"]
+        skipped = listing["skipped"]
+        sort = "cited"
+    else:
+        top_n = 0
+        sort = sort if sort in PAPER_SORTS else ("recent" if kind == "read" else "cited")
+        if kind == "read":
+            rows = [r for r in rows if r["member"]]
+        elif kind == "cited":
+            rows = [r for r in rows if r["status"] == "cited"]
+        rows.sort(key=PAPER_SORTS[sort])
+    for r in [*rows, *skipped]:
         r["keywords"] = [onto.nodes[k] for k in r["keyword_ids"][:4]]
         r["more"] = max(0, len(r["keyword_ids"]) - 4)
-    return page(request, "papers.html", "papers", rows=rows, kind=kind, sort=sort, totals=totals)
+        r["project_names"] = [names[i] for i in r["projects"]]
+    return page(request, "papers.html", "papers", rows=rows, kind=kind, sort=sort, totals=totals, top=top_n, tops=NEXT_TOPS, skipped=skipped, **ctx)
 
 
 @app.get("/wiki/k/{node_id}")
@@ -486,11 +523,15 @@ def paper_page(request: Request, paper_id: str):
             if k in onto.nodes:
                 per_kw[k] = per_kw.get(k, 0) + 1
     _, notes = render.split_notes(vault.papers_md / f"{paper['id']}.md")
+    projects = vault.projects()
     return page(
         request,
         "paper.html",
         "papers",
         paper=paper,
+        projects=list(projects.values()),
+        mine_projects=render.project_ids(paper, projects),
+        skip_reading=bool(paper.get("skip_reading")),
         read=render.is_read(paper),
         cite=render.cite_short(paper),
         authors="; ".join(render.author_name(a, full=True) for a in paper.get("authors", [])) + (" et al." if paper.get("et_al") else ""),
@@ -507,9 +548,10 @@ def paper_page(request: Request, paper_id: str):
 
 
 @app.get("/search")
-def search_page(request: Request, q: str = ""):
+def search_page(request: Request, q: str = "", project: str = ""):
     vault = need_vault()
-    results = wiki.search(vault, q) if q.strip() else None
+    scope = _page_scope(vault, project)
+    results = wiki.search(vault, q, project=scope) if q.strip() else None
     claims = []
     for c in (results or {}).get("claims", []):  # 검색 결과(JSON)를 다른 화면과 같은 주장 모양으로
         refs = results["references"]
@@ -524,14 +566,15 @@ def search_page(request: Request, q: str = ""):
                 "via": None,
             }
         )
-    return page(request, "search.html", "wiki", q=q, results=results, claims=claims)
+    return page(request, "search.html", "wiki", q=q, results=results, claims=claims, **_scope_ctx(vault, scope))
 
 
 @app.get("/graph")
-def graph_page(request: Request):
+def graph_page(request: Request, project: str = ""):
     if vault_state()[0] != "ok":
         return RedirectResponse("/settings", status_code=302)
-    return page(request, "graph.html", "graph")
+    vault = need_vault()
+    return page(request, "graph.html", "graph", **_scope_ctx(vault, _page_scope(vault, project)))
 
 
 @app.get("/settings")
@@ -753,7 +796,11 @@ def api_pending_one(key: str):
         "counts": wiki.counts_text(info),
         "note": info["note"],
     }
-    return {"draft": out, "ontology": vault.ontology().flat()}
+    projects = vault.projects()
+    if "projects" not in out and out.get("replaces_kind") == "read":  # 다시 읽힌 논문: 지금 든 프로젝트가 그대로 이어진다
+        out["projects"] = (vault.paper(out["replaces"]) or {}).get("projects") or []
+    out["projects"] = render.project_ids(out, projects)
+    return {"draft": out, "ontology": vault.ontology().flat(), "projects": [{"id": p["id"], "name": p["name"]} for p in projects.values()]}
 
 
 @app.put("/api/pending/{key}")
@@ -765,6 +812,8 @@ def api_pending_save(key: str, body: dict = Body(...)):
             raise HTTPException(404, "검토안을 찾을 수 없습니다.")
         draft["summary"] = str(body.get("summary", draft.get("summary", "")))[:3000]
         draft["claims"] = wiki.clean_claims(body.get("claims"))
+        if isinstance(body.get("projects"), list):
+            draft["projects"] = render.project_ids(body, vault.projects())
         draft["updated"] = now_iso()
         vault.save_pending(key, draft)
     return {"ok": True}
@@ -862,7 +911,8 @@ def api_job_start(body: dict = Body(...)):
         target = (vault.root / source).resolve() if source and not Path(source).is_absolute() else None
         if not target or vault.pdf_dir.resolve() not in target.parents or target.suffix.lower() != ".pdf" or not target.is_file():
             raise HTTPException(400, "논문 폴더 안의 PDF 를 골라 주세요.")
-        return runner.start_paper(vault, str(target), mode=str(body.get("mode") or "read"), lang=str(body.get("lang") or "ko"), again=bool(body.get("again")))
+        projects = render.project_ids(body, vault.projects())  # 등록되면 들어갈 프로젝트 (검토 화면에서 바꿀 수 있다)
+        return runner.start_paper(vault, str(target), mode=str(body.get("mode") or "read"), lang=str(body.get("lang") or "ko"), again=bool(body.get("again")), projects=projects)
     if kind == "dream":
         return runner.start_dream(vault)
     raise HTTPException(400, "알 수 없는 작업입니다.")
@@ -1111,20 +1161,73 @@ def api_paper_delete(paper_id: str):
     return {"ok": True, **result}
 
 
+@app.post("/api/papers/{paper_id}/reading")
+def api_paper_reading(paper_id: str, body: dict = Body(...)):
+    """인용 문헌을 '다음에 읽을 문헌' 목록에서 빼거나(skip) 다시 넣는다."""
+    return {"ok": True, **wiki.set_reading_skip(need_vault(), draft_key(paper_id), bool(body.get("skip")))}
+
+
+@app.put("/api/papers/{paper_id}/projects")
+def api_paper_projects(paper_id: str, body: dict = Body(...)):
+    """읽은 논문 한 편이 드는 프로젝트를 정한다."""
+    ids = body.get("projects")
+    if not isinstance(ids, list):
+        raise HTTPException(400, "프로젝트 목록이 필요합니다.")
+    return {"ok": True, "projects": wiki.set_paper_projects(need_vault(), draft_key(paper_id), [str(i) for i in ids])}
+
+
+# ── API: 프로젝트 ────────────────────────────────────────────────────────
+
+
+@app.get("/api/projects")
+def api_projects():
+    return wiki.projects_view(need_vault())
+
+
+@app.post("/api/projects")
+def api_project_add(body: dict = Body(...)):
+    return {"ok": True, "project": wiki.add_project(need_vault(), str(body.get("name") or ""), str(body.get("description") or ""))}
+
+
+@app.put("/api/projects/{project_id}")
+def api_project_update(project_id: str, body: dict = Body(...)):
+    project = wiki.update_project(
+        need_vault(), project_id, name=str(body["name"]) if "name" in body else None, description=str(body["description"] or "") if "description" in body else None
+    )
+    return {"ok": True, "project": project}
+
+
+@app.delete("/api/projects/{project_id}")
+def api_project_delete(project_id: str):
+    return {"ok": True, **wiki.delete_project(need_vault(), project_id)}
+
+
+@app.post("/api/projects/{project_id}/papers")
+def api_project_papers(project_id: str, body: dict = Body(...)):
+    """읽은 논문 여러 편을 한 프로젝트에 넣거나(on) 뺀다."""
+    ids = body.get("papers")
+    if not isinstance(ids, list):
+        raise HTTPException(400, "논문 목록이 필요합니다.")
+    return {"ok": True, **wiki.assign_project(need_vault(), project_id, [str(i) for i in ids], on=bool(body.get("on", True)))}
+
+
 @app.get("/api/map")
-def api_map():
-    """주제 지도가 읽는 전부: graph(분류·주제·연결·좌표)와 evidence(주장·문헌)."""
-    return topicmap.export(need_vault())
+def api_map(project: str = ""):
+    """주제 지도가 읽는 전부: graph(분류·주제·연결·좌표)와 evidence(주장·문헌). project 를 주면 그 프로젝트의 논문만으로."""
+    vault = need_vault()
+    return topicmap.export(vault, wiki.resolve_project(vault, project))
 
 
 @app.post("/api/map/layout")
-def api_map_layout():
-    """저장된 좌표를 버리고 처음부터 다시 배치한다."""
+def api_map_layout(project: str = ""):
+    """저장된 좌표를 버리고 처음부터 다시 배치한다 (배치는 위키 전체 지도 하나이고, 프로젝트 지도도 그 자리를 쓴다)."""
     vault = need_vault()
+    scope = wiki.resolve_project(vault, project)
     topicmap.reset_layout(vault)
-    return topicmap.export(vault)
+    return topicmap.export(vault, scope)
 
 
 @app.get("/api/search")
-def api_search(q: str = ""):
-    return wiki.search(need_vault(), q)
+def api_search(q: str = "", project: str = ""):
+    vault = need_vault()
+    return wiki.search(vault, q, project=wiki.resolve_project(vault, project))

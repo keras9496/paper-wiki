@@ -116,5 +116,42 @@
           location.href = res.kept_as_cited ? `/wiki/p/${id}` : "/papers?kind=read";
         });
       });
+
+    // 프로젝트: 읽은 논문이 드는 프로젝트를 고른다 (여기서 새로 만들 수도 있다)
+    const projOpen = $("#projects-open");
+    if (projOpen) {
+      const list = $("#projects-list");
+      const newName = $("#projects-new-name");
+      projOpen.addEventListener("click", () => {
+        $("#projects-dialog").showModal();
+        if (!$("input", list)) newName.focus();
+      });
+      const addNew = (e) =>
+        busy(e.currentTarget, async () => {
+          if (!newName.value.trim()) return newName.focus();
+          const res = await api("POST", "/api/projects", { name: newName.value });
+          list.append(h("label", { class: "check" }, h("input", { type: "checkbox", value: res.project.id, checked: true }), h("span", null, res.project.name)));
+          newName.value = "";
+        });
+      $("#projects-new").addEventListener("click", addNew);
+      newName.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") $("#projects-new").click();
+      });
+      $("#projects-save").addEventListener("click", (e) =>
+        busy(e.currentTarget, async () => {
+          await api("PUT", `/api/papers/${id}/projects`, { projects: $$("input:checked", list).map((b) => b.value) });
+          location.reload();
+        }),
+      );
+    }
+    // 인용 문헌: '다음에 읽을 문헌' 목록에서 빼기 · 다시 넣기
+    const skip = $("#paper-skip");
+    if (skip)
+      skip.addEventListener("click", (e) =>
+        busy(e.currentTarget, async () => {
+          await api("POST", `/api/papers/${id}/reading`, { skip: skip.dataset.skip === "1" });
+          location.reload();
+        }),
+      );
   }
 })();

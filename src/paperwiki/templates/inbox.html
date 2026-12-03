@@ -29,6 +29,15 @@
           {% for key, label in langs.items() %}<button type="button" data-lang="{{ key }}" class="{{ 'on' if key == 'both' }}" role="radio" aria-checked="{{ 'true' if key == 'both' else 'false' }}">{{ label }}</button>{% endfor %}
         </div>
       </div>
+      {% if projects %}
+      <div class="drop-option">
+        <div class="label">프로젝트</div>
+        <select class="input input-sm" id="project" aria-label="등록되면 들어갈 프로젝트" title="등록되면 이 프로젝트에 들어갑니다. 검토 화면에서 바꿀 수 있습니다.">
+          <option value="">정하지 않음</option>
+          {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
     </div>
     <p class="hint drop-mode-note" id="mode-note"></p>
     <label class="dropzone" id="dropzone">

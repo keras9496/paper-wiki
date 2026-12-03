@@ -43,6 +43,15 @@
   });
   paintChoice();
 
+  // 등록되면 들어갈 프로젝트 (프로젝트가 있을 때만 고르는 칸이 있다)
+  const projectSel = $("#project");
+  if (projectSel) {
+    const last = localStorage.getItem("pw-upload-project") || "";
+    if ([...projectSel.options].some((o) => o.value === last)) projectSel.value = last;
+    projectSel.addEventListener("change", () => localStorage.setItem("pw-upload-project", projectSel.value));
+  }
+  const chosenProjects = () => (projectSel && projectSel.value ? [projectSel.value] : []);
+
   const claudeEl = $("#claude-state");
   Claude.mount(claudeEl);
 
@@ -136,7 +145,7 @@
 
   async function start(path, how, item) {
     try {
-      const job = await api("POST", "/api/jobs", { kind: "paper", pdf: path, mode: how, lang });
+      const job = await api("POST", "/api/jobs", { kind: "paper", pdf: path, mode: how, lang, projects: chosenProjects() });
       if (item) uploads.splice(uploads.indexOf(item), 1);
       jobs = [job, ...jobs.filter((j) => j.id !== job.id)];
       renderJobs();

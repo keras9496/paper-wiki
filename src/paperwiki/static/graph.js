@@ -21,9 +21,16 @@
   const focusEl = $("#focus");
   const panel = $("#panel");
 
+  // 프로젝트로 좁힌 지도: 그 프로젝트의 논문이 한 주장만으로 만든다 (자리와 색은 위키 전체 지도와 같다). 바꾸면 화면을 다시 연다.
+  const PROJECT = $("#map-grid").dataset.project || "";
+  const PROJECT_NAME = $("#map-grid").dataset.projectName || "";
+  const mapUrl = (path) => path + (PROJECT ? `?project=${encodeURIComponent(PROJECT)}` : "");
+  const projectSel = $("#f-project");
+  if (projectSel) projectSel.addEventListener("change", () => (location.href = "/graph" + (projectSel.value ? `?project=${encodeURIComponent(projectSel.value)}` : "")));
+
   let data;
   try {
-    data = await api("GET", "/api/map");
+    data = await api("GET", mapUrl("/api/map"));
   } catch (err) {
     toast(err.message, "err");
     return;
@@ -31,7 +38,10 @@
   let G = data.graph;
   const E = data.evidence;
   if (!G.nodes.length) {
-    fill($("#map-grid"), h("div", { class: "card empty map-empty" }, h("h3", null, "아직 지도에 올릴 주장이 없습니다"), h("p", null, "논문을 읽혀 주장이 위키에 등록되면, 키워드가 주제가 되어 여기에 나타납니다."), h("a", { class: "btn btn-primary", href: "/inbox" }, "새 논문 · 검토로 가기")));
+    const empty = PROJECT
+      ? [h("h3", null, `'${PROJECT_NAME}'에는 아직 지도에 올릴 주장이 없습니다`), h("p", null, "이 범위에 든 읽은 논문이 없습니다. 문헌 화면에서 읽은 논문을 골라 프로젝트에 넣으면 여기에 나타납니다."), h("div", { class: "inline", style: "justify-content:center" }, h("a", { class: "btn btn-primary", href: "/papers?kind=read" }, "읽은 논문 보기"), h("a", { class: "btn", href: "/graph" }, "위키 전체 지도"))]
+      : [h("h3", null, "아직 지도에 올릴 주장이 없습니다"), h("p", null, "논문을 읽혀 주장이 위키에 등록되면, 키워드가 주제가 되어 여기에 나타납니다."), h("a", { class: "btn btn-primary", href: "/inbox" }, "새 논문 · 검토로 가기")];
+    fill($("#map-grid"), h("div", { class: "card empty map-empty" }, empty));
     $(".map-bar").hidden = true;
     return;
   }
@@ -61,15 +71,60 @@
       links.get(e.target).push({ other: e.s, edge: e });
     }
     for (const list of links.values()) list.sort((a, b) => b.edge.weight - a.edge.weight || b.edge.weight_norm - a.edge.weight_norm);
+    shownKey = null; // 지도에 올릴 주제를 다시 고르게 한다
+  }
+
+  // ── 주제 수: 인용된 문헌 수가 많은 주제부터 N개만 지도에 올린다 ───────────────
+  // 숨긴 주제는 지우는 것이 아니다: 계층 개요 · 찾기 · 패널에는 그대로 있고, 고르면 고른 동안 지도에 나타난다.
+  // 자리는 전체 배치의 것을 그대로 쓰므로 개수를 바꿔도 주제가 움직이지 않는다. 선과 영역만 보이는 주제끼리 다시 잡는다.
+  const TOP_CHOICES = [10, 30, 50, 100];
+  const TOP_DEFAULT = 50; // 주제가 이보다 많으면 처음에는 이만큼만 올린다
+  const V = { nodes: [], edges: [], backbone: new Set(), top: new Set() }; // 지금 지도에 그리는 것 (top = 순위로 뽑힌 주제)
+  let topN = null; // null 이면 전부
+  let shownKey = null;
+  try {
+    const kept = localStorage.getItem("pw-map-topn");
+    topN = kept === "all" ? null : TOP_CHOICES.includes(Number(kept)) ? Number(kept) : G.nodes.length > TOP_DEFAULT ? TOP_DEFAULT : null;
+  } catch (_) {
+    topN = G.nodes.length > TOP_DEFAULT ? TOP_DEFAULT : null;
+  }
+  const limited = () => topN != null && topN < G.nodes.length;
+  index();
+
+  /** 지도에 올릴 주제를 정한다. 바뀐 것이 있으면 true. */
+  function reshow() {
+    const ranked = limited() ? [...G.nodes].sort((a, b) => a.label_rank - b.label_rank).slice(0, topN) : G.nodes;
+    const ids = new Set(ranked.map((n) => n.id));
+    const top = new Set(ids);
+    const sel = state.sel;
+    if (sel && sel.kind === "topic" && nodeById.has(sel.id)) ids.add(sel.id); // 고른 주제는 순위 밖이어도 올린다
+    if (sel && sel.kind === "paper") for (const c of citedIn.get(sel.id) || []) for (const t of c.topics) if (nodeById.has(t)) ids.add(t); // 고른 문헌이 인용된 방향도
+    const key = [...ids].sort().join(" ");
+    if (key === shownKey) return false;
+    shownKey = key;
+    V.top = top;
+    V.nodes = G.nodes.filter((n) => ids.has(n.id));
+    V.edges = G.edges.filter((e) => e.s && e.t && ids.has(e.source) && ids.has(e.target));
+    // 뼈대: 보이는 주제끼리 가장 강한 연결을 세 개씩 (전체 기준으로 고르면 숨긴 주제로 가는 선만 남아 주제가 떠 있게 된다)
+    const mine = new Map(V.nodes.map((n) => [n.id, []]));
+    for (const e of V.edges) {
+      mine.get(e.source).push(e);
+      mine.get(e.target).push(e);
+    }
+    V.backbone = new Set();
+    for (const list of mine.values()) {
+      list.sort((a, b) => b.weight_norm - a.weight_norm || b.weight - a.weight || (a.source + a.target < b.source + b.target ? -1 : 1));
+      for (const e of list.slice(0, 3)) V.backbone.add(e);
+    }
     // 같은 분류의 가까운 주제끼리 이어 한 영역으로 칠한다 (멀리 떨어진 주제는 따로 섬이 된다)
     catLinks = new Map();
     for (const cat of G.categories) {
-      const mine = G.nodes.filter((n) => n.category_id === cat.id);
+      const members = V.nodes.filter((n) => n.category_id === cat.id);
       const pairs = [];
-      const inTree = new Set(mine.slice(0, 1));
-      while (inTree.size < mine.length) {
+      const inTree = new Set(members.slice(0, 1));
+      while (inTree.size < members.length) {
         let best = null;
-        for (const a of inTree) for (const b of mine) {
+        for (const a of inTree) for (const b of members) {
           if (inTree.has(b)) continue;
           const d = Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r;
           if (!best || d < best.d) best = { a, b, d };
@@ -77,10 +132,11 @@
         inTree.add(best.b);
         if (best.d < 150) pairs.push([best.a, best.b]);
       }
-      catLinks.set(cat.id, { nodes: mine, pairs });
+      catLinks.set(cat.id, { nodes: members, pairs });
     }
+    regionsDirty = true;
+    return true;
   }
-  index();
 
   const catColor = (cat) => (cat && cat.color >= 0 ? CAT_COLORS[cat.color % CAT_COLORS.length] : CAT_OTHER);
   const mix = (hex, t) => {
@@ -143,6 +199,7 @@
   const regions = document.createElement("canvas");
   const rctx = regions.getContext("2d");
   let regionsDirty = true;
+  reshow();
   let frame = 0;
   const redraw = (all) => {
     if (all) regionsDirty = true;
@@ -163,7 +220,7 @@
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     rctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (first) fit(G.nodes, false, true);
+    if (first) fit(V.nodes, false, true);
     redraw(true);
   }
 
@@ -247,10 +304,9 @@
 
     // 선: 평소에는 주제마다 가장 강한 연결만, 주제를 가리키면 그 주제의 연결을 모두
     ctx.lineCap = "round";
-    for (const e of G.edges) {
-      if (!e.s || !e.t) continue;
+    for (const e of V.edges) {
       const mine = pick && (e.s === pick || e.t === pick);
-      if (!mine && !e.is_backbone) continue;
+      if (!mine && !V.backbone.has(e)) continue;
       const live = alive(e.s) && alive(e.t);
       let alpha = 0.2;
       if (pick) alpha = mine ? 0.6 : 0.05;
@@ -267,7 +323,7 @@
     }
 
     // 노드: 큰 것부터 그려 작은 것이 가려지지 않게
-    const order = [...G.nodes].sort((a, b) => b.r - a.r);
+    const order = [...V.nodes].sort((a, b) => b.r - a.r);
     for (const n of order) {
       const r = sr(n);
       ctx.globalAlpha = on(n) ? 1 : 0.2;
@@ -292,7 +348,7 @@
     // 이름표: 겹치지 않는 것만. 고른 것·가리킨 것 → 근거가 많은 순
     const taken = [];
     const free = (b) => b.x >= 4 && b.y >= 4 && b.x + b.w <= W - 4 && b.y + b.h <= H - 4 && !taken.some((t) => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h);
-    for (const n of G.nodes) {
+    for (const n of V.nodes) {
       const r = sr(n) * 0.82;
       taken.push({ x: sx(n.x) - r, y: sy(n.y) - r, w: r * 2, h: r * 2 });
     }
@@ -312,7 +368,7 @@
     const forced = new Set();
     if (pick) forced.add(pick.id);
     if (state.sel && state.sel.kind === "topic") forced.add(state.sel.id);
-    const ranked = [...G.nodes].sort((a, b) => (forced.has(b.id) ? 1 : 0) - (forced.has(a.id) ? 1 : 0) || (lit ? (lit.has(b.id) ? 1 : 0) - (lit.has(a.id) ? 1 : 0) : 0) || a.label_rank - b.label_rank);
+    const ranked = [...V.nodes].sort((a, b) => (forced.has(b.id) ? 1 : 0) - (forced.has(a.id) ? 1 : 0) || (lit ? (lit.has(b.id) ? 1 : 0) - (lit.has(a.id) ? 1 : 0) : 0) || a.label_rank - b.label_rank);
     const budget = Math.round(18 * Math.max(1, (k / state.baseK) ** 2)); // 첫 화면에는 18개까지, 확대할수록 더
     let shown = 0;
     for (const n of ranked) {
@@ -347,7 +403,7 @@
   };
   function pickNode(p) {
     let best = null;
-    for (const n of G.nodes) {
+    for (const n of V.nodes) {
       const r = sr(n) + 4;
       const d = (sx(n.x) - p.x) ** 2 + (sy(n.y) - p.y) ** 2;
       if (d <= r * r && (!best || n.r < best.r)) best = n;
@@ -357,8 +413,8 @@
   function pickEdge(p) {
     const hot = state.sel && state.sel.kind === "topic" ? nodeById.get(state.sel.id) : null;
     let best = null;
-    for (const e of G.edges) {
-      if (!e.s || !e.t || !(e.is_backbone || (hot && (e.s === hot || e.t === hot)))) continue;
+    for (const e of V.edges) {
+      if (!(V.backbone.has(e) || (hot && (e.s === hot || e.t === hot)))) continue;
       const ax = sx(e.s.x), ay = sy(e.s.y), bx = sx(e.t.x), by = sy(e.t.y);
       const len = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
       const t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / len));
@@ -482,6 +538,7 @@
     state.sel = sel;
     state.hover = state.hoverEdge = null;
     if (sel && sel.kind === "topic") state.ctxTopic = sel.id;
+    reshow(); // 고른 것이 순위 밖의 주제면 고른 동안 지도에 올린다
     const focus = !!(sel && sel.focus);
     stage.classList.toggle("is-focus", focus);
     focusEl.hidden = !focus;
@@ -489,9 +546,9 @@
     if (focus) renderFocus();
     else if (opts.fit && sel) {
       const lit = litSet();
-      const nodes = lit ? G.nodes.filter((n) => lit.has(n.id)) : [];
+      const nodes = lit ? V.nodes.filter((n) => lit.has(n.id)) : [];
       if (nodes.length) fit(nodes);
-    } else if (opts.fit) fit(G.nodes, true, true);
+    } else if (opts.fit) fit(V.nodes, true, true);
     renderCrumbs();
     renderOverview();
     renderPanel();
@@ -528,7 +585,28 @@
     );
   }
   $("#map-back").addEventListener("click", back);
-  $("#map-fit").addEventListener("click", () => fit(G.nodes, true, true));
+  $("#map-fit").addEventListener("click", () => fit(V.nodes, true, true));
+
+  // 주제 수 고르기: 전체 주제 수보다 작은 값만 내놓는다 (주제가 적으면 고를 것이 없어 감춘다)
+  const topSel = $("#top-n");
+  function renderTopN() {
+    const total = G.nodes.length;
+    const choices = TOP_CHOICES.filter((n) => n < total);
+    topSel.hidden = !choices.length;
+    fill(topSel, choices.map((n) => h("option", { value: n, selected: limited() && topN === n }, `주제 상위 ${n}개`)), h("option", { value: "all", selected: !limited() }, `주제 전체 ${total}개`));
+    topSel.value = limited() ? String(topN) : "all";
+    $("#ov-sub").textContent = "막대 = 인용된 문헌 수 · 짙은 부분 = 원문을 읽은 문헌" + (limited() ? " · 옅은 이름 = 지도에 올리지 않은 주제" : "");
+  }
+  topSel.addEventListener("change", () => {
+    topN = topSel.value === "all" ? null : Number(topSel.value);
+    try {
+      localStorage.setItem("pw-map-topn", topSel.value);
+    } catch (_) {}
+    reshow();
+    renderTopN();
+    renderOverview();
+    fit(V.nodes, true, true);
+  });
 
   // ── ① 계층 개요 ─────────────────────────────────────────────────────────
   function renderOverview() {
@@ -558,11 +636,11 @@
               return h(
                 "button",
                 {
-                  class: "ov-row" + (on ? " on" : "") + (alive(n) ? "" : " dim") + (lit && lit.has(n.id) ? " hit" : ""),
+                  class: "ov-row" + (on ? " on" : "") + (alive(n) ? "" : " dim") + (lit && lit.has(n.id) ? " hit" : "") + (V.top.has(n.id) ? "" : " off"),
                   type: "button",
                   style: pad,
                   dataset: { id: n.id },
-                  title: `${n.full_name} — 인용된 문헌 ${n.n_papers}편 (원문 읽음 ${n.n_read}편) · 주장 ${n.n_claims}개`,
+                  title: `${n.full_name} — 인용된 문헌 ${n.n_papers}편 (원문 읽음 ${n.n_read}편) · 주장 ${n.n_claims}개` + (V.top.has(n.id) ? "" : ` · 지도에는 상위 ${topN}개만 올려 두었습니다 (누르면 이 주제도 나타납니다)`),
                   onclick: () => go({ kind: "topic", id: n.id }, { fit: true }),
                   ondblclick: () => go({ kind: "topic", id: n.id, focus: true }),
                 },
@@ -907,9 +985,10 @@
   async function relayout(e) {
     if (!confirm("주제들의 자리를 처음부터 다시 계산할까요? 지금 눈에 익은 배치가 바뀝니다.")) return;
     await busy(e.currentTarget, async () => {
-      G = (await api("POST", "/api/map/layout")).graph;
+      G = (await api("POST", mapUrl("/api/map/layout"))).graph;
       index();
-      fit(G.nodes, false, true);
+      reshow();
+      fit(V.nodes, false, true);
       renderOverview();
       redraw(true);
     });
@@ -1063,6 +1142,7 @@
   }).observe(stage);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => redraw());
   renderLegend();
+  renderTopN();
   resize();
   state.depth = (history.state && history.state.depth) || 0;
   apply(decode(), { fit: true });

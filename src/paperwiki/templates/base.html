@@ -30,7 +30,8 @@
     <div class="topbar">
       <form class="searchbox" action="/search" method="get" role="search">
         {{ icon("search") }}
-        <input id="global-search" name="q" type="search" value="{{ q | default('') }}" placeholder="키워드, 주장, 문헌 검색" autocomplete="off" aria-label="위키 검색">
+        <input id="global-search" name="q" type="search" value="{{ q | default('') }}" placeholder="{{ scope_name ~ '에서 검색' if scope_name else '키워드, 주장, 문헌 검색' }}" autocomplete="off" aria-label="위키 검색">
+        {% if scope_id %}<input type="hidden" name="project" value="{{ scope_id }}">{% endif %}
         <kbd>/</kbd>
       </form>
     </div>

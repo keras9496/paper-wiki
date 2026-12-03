@@ -4,6 +4,7 @@
   const root = $("#review");
   const KEY = encodeURIComponent(root.dataset.key);
   let draft;
+  let projects = []; // 위키의 프로젝트 목록 (등록되면 들어갈 프로젝트를 고른다)
   let nodes = [];
   let index = new Map();
   let refs = new Map(); // 참고문헌 번호 → 참고문헌
@@ -34,6 +35,7 @@
   function payload() {
     return {
       summary: draft.summary,
+      projects: (draft.projects || []).slice(),
       claims: draft.claims.map((c) => ({
         include: c.include,
         statement: c.statement,
@@ -319,6 +321,27 @@
         ? h("ul", { class: "new-kw" }, [...fresh.values()].map((f) => h("li", {}, h("b", {}, f.name), h("span", { class: "p" }, f.parent.length ? f.parent.join(" › ") + " 아래" : "최상위 분류로 생성"))))
         : h("p", { class: "hint" }, "모든 주장이 기존 키워드에 정리됩니다."),
       h("hr"),
+      projects.length
+        ? [
+            h("h3", {}, "프로젝트"),
+            projects.map((p) =>
+              h(
+                "label",
+                { class: "check" },
+                h("input", {
+                  type: "checkbox",
+                  checked: draft.projects.includes(p.id),
+                  onchange: (e) => {
+                    draft.projects = e.target.checked ? [...draft.projects, p.id] : draft.projects.filter((id) => id !== p.id);
+                    touch();
+                  },
+                }),
+                h("span", {}, p.name),
+              ),
+            ),
+            h("hr"),
+          ]
+        : null,
       h("button", { class: "btn btn-primary btn-lg", type: "button", disabled: !included.length || problems.length > 0, onclick: (e) => approve(e.currentTarget) }, draft.replaces && draft.replaces_kind === "read" ? "승인하고 기존 문서 대체" : "승인하고 위키에 저장"),
       h("button", { class: "btn btn-ghost btn-danger", type: "button", onclick: (e) => discard(e.currentTarget) }, "검토안 폐기"),
       h("p", { class: "hint", id: "save-state", style: "margin-top:14px;text-align:center" }, ""),
@@ -415,6 +438,8 @@
   try {
     const data = await api("GET", `/api/pending/${KEY}`);
     draft = data.draft;
+    draft.projects = draft.projects || [];
+    projects = data.projects || [];
     nodes = data.ontology;
     buildIndex();
     fillDatalists();

@@ -18,6 +18,14 @@
     {% if mine.sources %}<span>논문 <b>{{ mine.sources }}</b>편이 인용</span><span>주장 <b>{{ mine.claims }}</b></span><span>인용된 방향 <b>{{ mine.keywords }}</b></span>{% endif %}
   </div>
   {% if pdf_name %}<div class="doc-meta"><span class="hint">원문</span><code class="path">{{ pdf_name }}</code></div>{% endif %}
+  {% if read %}
+  <div class="doc-meta" id="paper-projects">
+    <span class="hint">프로젝트</span>
+    {% for p in projects %}{% if p.id in mine_projects %}<a class="chip proj" href="/papers?kind=read&amp;project={{ p.id }}">{{ p.name }}</a>{% endif %}{% endfor %}
+    {% if not mine_projects %}<span class="hint">{{ "미분류" if projects else "아직 없음" }}</span>{% endif %}
+    <button class="link-btn" type="button" id="projects-open">{{ "바꾸기" if projects else "프로젝트 만들기" }}</button>
+  </div>
+  {% endif %}
   <div class="actions">
     {% if pdf_uri %}<a class="btn btn-sm" href="{{ pdf_uri }}"{% if pdf_name %} target="_blank" rel="noopener"{% endif %}>PDF 열기</a>{% endif %}
     {% if zotero_uri %}<a class="btn btn-sm" href="{{ zotero_uri }}">Zotero에서 열기</a>{% endif %}
@@ -26,9 +34,30 @@
     {% if read %}
     <button class="btn btn-sm" id="paper-edit" type="button">주장·키워드 수정</button>
     <button class="btn btn-ghost btn-danger btn-sm" id="paper-delete" type="button">위키에서 삭제</button>
+    {% elif mine.sources %}
+    <button class="btn btn-ghost btn-sm" id="paper-skip" type="button" data-skip="{{ 0 if skip_reading else 1 }}" title="'다음에 읽을 문헌' 목록에 이 문헌을 올릴지 정합니다. 문헌과 주장은 그대로입니다.">{{ "다음에 읽을 문헌에 다시 넣기" if skip_reading else "다음에 읽을 문헌에서 빼기" }}</button>
     {% endif %}
   </div>
+  {% if not read %}<p class="hint" style="margin-top: 14px">원문 PDF를 구해 <a class="link" href="/inbox">새 논문</a> 화면에 넣으면 이 문서가 읽은 논문으로 바뀌고, 아래 주장을 원문과 대조할 수 있습니다.</p>{% endif %}
 </header>
+
+{% if read %}
+<dialog id="projects-dialog">
+  <div class="dlg">
+    <h2>이 논문의 프로젝트</h2>
+    <p class="desc">여러 프로젝트에 넣을 수 있습니다. 이 논문이 인용한 문헌과 주장도 그 프로젝트에서 함께 보입니다.</p>
+    <div class="check-list" id="projects-list">
+      {% for p in projects %}<label class="check"><input type="checkbox" value="{{ p.id }}"{% if p.id in mine_projects %} checked{% endif %}><span>{{ p.name }}</span></label>{% endfor %}
+    </div>
+    <div class="inline" style="margin-top: 16px"><input class="input" id="projects-new-name" maxlength="60" autocomplete="off" placeholder="새 프로젝트 이름" aria-label="새 프로젝트 이름"><button class="btn" type="button" id="projects-new">추가</button></div>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button class="btn" type="button" data-close>취소</button>
+      <button class="btn btn-primary" type="button" id="projects-save">저장</button>
+    </div>
+  </div>
+</dialog>
+{% endif %}
 
 {% if paper.summary %}
 <section class="section"><p class="summary">{{ paper.summary }}</p></section>

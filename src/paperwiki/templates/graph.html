@@ -18,6 +18,16 @@
     <div class="map-results" id="map-results" hidden></div>
   </div>
   <div class="map-filters" aria-label="필터">
+    {% if projects %}
+    <div class="map-filter">
+      <span class="map-filter-name">프로젝트</span>
+      <select class="input input-sm" id="f-project" aria-label="프로젝트">
+        <option value=""{% if not scope_id %} selected{% endif %}>위키 전체</option>
+        {% for p in projects %}<option value="{{ p.id }}"{% if scope_id == p.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+        {% if unfiled %}<option value="none"{% if scope_id == "none" %} selected{% endif %}>미분류</option>{% endif %}
+      </select>
+    </div>
+    {% endif %}
     <div class="map-filter">
       <span class="map-filter-name">주장 유형</span>
       <div class="tf-group" id="f-types">
@@ -42,11 +52,11 @@
   </div>
 </div>
 
-<div class="map-grid" id="map-grid">
+<div class="map-grid" id="map-grid" data-project="{{ scope_id }}" data-project-name="{{ scope_name }}">
   <section class="map-pane map-overview" aria-label="계층 개요">
     <div class="pane-head">
       <h2><span class="pane-n">1</span>계층 개요</h2>
-      <p class="pane-sub">막대 = 인용된 문헌 수 · 짙은 부분 = 원문을 읽은 문헌</p>
+      <p class="pane-sub" id="ov-sub">막대 = 인용된 문헌 수 · 짙은 부분 = 원문을 읽은 문헌</p>
     </div>
     <div class="pane-body" id="overview"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
   </section>
@@ -56,6 +66,7 @@
       <button class="btn btn-sm btn-ghost" id="map-back" type="button" hidden>← 뒤로</button>
       <nav class="map-crumbs" id="map-crumbs" aria-label="탐색 경로"></nav>
       <div class="stage-tools" id="stage-tools">
+        <select class="input input-sm" id="top-n" hidden aria-label="지도에 올릴 주제 수" title="인용된 문헌 수가 많은 주제부터 몇 개를 지도에 올릴지 고릅니다. 계층 개요에는 모든 주제가 남습니다."></select>
         <div class="seg" id="color-mode" title="같은 배치 위에서 색만 바꿉니다">
           <button type="button" class="on" data-mode="cat">분류</button>
           <button type="button" data-mode="read">원문 읽은 비율</button>
