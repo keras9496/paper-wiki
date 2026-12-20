@@ -490,8 +490,8 @@ def _search_dois(refs: list[dict], search, cache: dict | None = None, budget: fl
     return found, left
 
 
-def propose(vault: Vault, draft_id: str, text: str | None = None, zotero=None, lookup=None, search=None) -> dict:
-    """Claude Code 가 논문을 읽고 써 준 제안을 검토안으로 저장한다. 위키에는 아직 아무것도 들어가지 않는다.
+def propose(vault: Vault, draft_id: str, text: str | None = None, zotero=None, lookup=None, search=None, engine: str = "claude_code") -> dict:
+    """Claude Code(또는 Codex) 가 논문을 읽고 써 준 제안을 검토안으로 저장한다. 위키에는 아직 아무것도 들어가지 않는다.
 
     zotero 를 넘기면 같은 논문이 Zotero 에 있는지 찾아, 있으면 그 서지 정보와 인용 키를 쓴다.
     lookup(DOI → 등록된 서지 정보, biblio.lookup)을 넘기면 논문의 서지 정보를 DOI 등록 기록으로 확인하고,
@@ -568,7 +568,7 @@ def propose(vault: Vault, draft_id: str, text: str | None = None, zotero=None, l
             references=data["references"],
             claims=clean_claims(data["claims"]),
             note=data["note"],
-            extraction={"engine": "claude_code", "source": "pdf", "pages": job.get("pages"), "at": now_iso(), "zotero": state, "bib": bib, "bib_title": bib_title, "ref_dois": ref_dois, "ref_searched": ref_searched, "ref_search_failed": ref_failed, "claim_files": data.get("claim_files") or [], "host": platform.node()},
+            extraction={"engine": engine, "source": "pdf", "pages": job.get("pages"), "at": now_iso(), "zotero": state, "bib": bib, "bib_title": bib_title, "ref_dois": ref_dois, "ref_searched": ref_searched, "ref_search_failed": ref_failed, "claim_files": data.get("claim_files") or [], "host": platform.node()},
         )
         vault.save_pending(draft_id, draft)
     return review(vault, draft_id)

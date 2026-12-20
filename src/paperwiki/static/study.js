@@ -83,7 +83,7 @@
   function notice() {
     const out = [];
     if (watch) {
-      out.push(h("div", { class: "callout found study-watch" }, h("div", { class: "t" }, h("span", { class: "spinner" }), " ", watch.kind === "translate" ? "한국어 번역을 만들고 있습니다" : "Claude가 답을 채점하고 있습니다"), h("div", { class: "d" }, watch.kind === "translate" ? "논문 전체를 번역하는 일이라 십여 분 걸릴 수 있습니다. 그동안 원문으로 계속 읽으셔도 됩니다. 끝나면 이 화면에 바로 나타납니다." : "보통 1~2분 걸립니다. 끝나면 문항 아래에 피드백이 나타납니다.")));
+      out.push(h("div", { class: "callout found study-watch" }, h("div", { class: "t" }, h("span", { class: "spinner" }), " ", watch.kind === "translate" ? "한국어 번역을 만들고 있습니다" : `${aiName()}가 답을 채점하고 있습니다`), h("div", { class: "d" }, watch.kind === "translate" ? "논문 전체를 번역하는 일이라 십여 분 걸릴 수 있습니다. 그동안 원문으로 계속 읽으셔도 됩니다. 끝나면 이 화면에 바로 나타납니다." : "보통 1~2분 걸립니다. 끝나면 문항 아래에 피드백이 나타납니다.")));
     }
     out.push(claudeEl);
     return out;
@@ -216,8 +216,8 @@
       h(
         "div",
         { class: "quiz-grade" },
-        h("button", { class: "btn btn-sm", type: "button", disabled: !answered || (watch && watch.kind === "grade"), onclick: (e) => grade(e.currentTarget, sec) }, "Claude에게 채점받기"),
-        h("span", { class: "hint" }, answered ? "적은 답을 Claude가 모범 답과 견주어 피드백을 줍니다 (이 컴퓨터의 Claude Code, 1~2분)." : "답을 하나 이상 적으면 Claude에게 채점받을 수 있습니다."),
+        h("button", { class: "btn btn-sm", type: "button", disabled: !answered || (watch && watch.kind === "grade"), onclick: (e) => grade(e.currentTarget, sec) }, `${aiName()}에게 채점받기`),
+        h("span", { class: "hint" }, answered ? `적은 답을 ${aiName()}가 모범 답과 견주어 피드백을 줍니다 (이 컴퓨터의 ${engineName()}, 1~2분).` : `답을 하나 이상 적으면 ${aiName()}에게 채점받을 수 있습니다.`),
       ),
     );
   }
@@ -253,7 +253,7 @@
         ? h(
             "div",
             { class: "quiz-feedback" + (claude.stale ? " stale" : "") },
-            h("span", { class: `badge ${VERDICTS[claude.verdict][1]}` }, `Claude · ${VERDICTS[claude.verdict][0]}`),
+            h("span", { class: `badge ${VERDICTS[claude.verdict][1]}` }, `${claude.by === "codex" ? "Codex" : "Claude"} · ${VERDICTS[claude.verdict][0]}`),
             h("p", {}, claude.feedback),
             claude.stale ? h("p", { class: "hint" }, "이 채점 뒤에 답을 고쳤습니다. 다시 채점받을 수 있습니다.") : null,
           )
@@ -318,7 +318,7 @@
   }
 
   async function translate(btn) {
-    if (!confirm("이 논문 전체의 한국어 번역을 만듭니다. 십여 분과 Claude 사용량이 꽤 듭니다. 만들까요?")) return;
+    if (!confirm(`이 논문 전체의 한국어 번역을 만듭니다. 십여 분과 ${aiName()} 사용량이 꽤 듭니다. 만들까요?`)) return;
     await busy(btn, async () => {
       let job;
       try {

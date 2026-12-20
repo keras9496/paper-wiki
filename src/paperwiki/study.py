@@ -56,6 +56,17 @@ Ground rules:
 - End with the short reply the brief asks for. Do not summarize the paper in your reply; the files are the result.
 """
 
+# 파일 도구 없이 읽힐 때 (textread.py): 논문의 글을 받아 JSON 으로 답한다
+TUTOR_OUTLINE_SYSTEM = """You prepare study material from one research paper for a researcher's personal wiki.
+
+Ground rules:
+
+- Work from the paper text in this message. Do not fill gaps from memory of the paper or of its field, and
+  never invent a number, a result or a quote.
+- You have no tools and need none. Do not try to run commands, open files or search the web.
+- Your whole reply is the JSON object the message asks for.
+"""
+
 GRADER_SYSTEM = """You grade a researcher's answers to study questions about one part of a research paper.
 
 Your task message gives the path of a brief file. Read the brief first, then the answers file it names, and
@@ -97,7 +108,8 @@ data-availability statements.
 QUIZ_RULES = """\
 ## For each part
 
-- `title`: the heading as printed. `title_ko`: the heading in Korean.
+- `title`: the heading as printed; when a part has no printed heading (often the abstract or the introduction), its usual \
+name, such as Abstract or Introduction. Never leave it empty. `title_ko`: the heading in Korean.
 - `terms`: two to four terms, abbreviations, measures or thresholds a reader needs for this part, each with a \
 one-line note in Korean based on how this paper defines or uses it.
 - `quiz`: two or three questions in Korean that can be answered from this part alone, in rising difficulty:
@@ -602,7 +614,7 @@ def prepare_grading(vault: Vault, study_id: str, section) -> dict:
     return {"work": str(work), "title": f"{sec['title']} · {data.get('title', '')}"[:200]}
 
 
-def save_grading(vault: Vault, study_id: str, section, work: Path) -> int:
+def save_grading(vault: Vault, study_id: str, section, work: Path, by: str = "claude") -> int:
     data = load(vault, study_id)
     if not data:
         raise StudyError("학습 자료를 찾을 수 없습니다.")
@@ -623,7 +635,7 @@ def save_grading(vault: Vault, study_id: str, section, work: Path) -> int:
                 continue
             if not 1 <= q <= total or not str((answers.get(str(q)) or {}).get("text") or "").strip():
                 continue
-            answers.setdefault(str(q), {})["claude"] = {"verdict": item["verdict"], "feedback": _text(item.get("feedback"), 1200), "at": now_iso()}
+            answers.setdefault(str(q), {})["claude"] = {"verdict": item["verdict"], "feedback": _text(item.get("feedback"), 1200), "at": now_iso(), **({"by": by} if by != "claude" else {})}
             saved += 1
         if saved:
             _save_progress(vault, study_id, prog)

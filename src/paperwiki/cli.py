@@ -29,7 +29,8 @@
       paperwiki dream [prepare|propose|review|apply|reject|merge|done|undo|history|apart|model]
                                             위키 정리(dream cycle): 흩어진 같은 주장을 찾아 합치기를 제안, 고른 것만 합침
       paperwiki reader-model [모델]         논문 읽기 에이전트의 모델 보기 · 바꾸기 (기본 sonnet)
-      paperwiki setup / claude-install / doctor
+      paperwiki engine [claude|codex]       웹에서 논문을 읽을 프로그램 보기 · 바꾸기 (기본 Claude Code)
+      paperwiki setup / claude-install / codex-install / doctor
 """
 
 from __future__ import annotations
@@ -908,15 +909,18 @@ def cmd_setup(args) -> int:
     else:
         vault.init(language=args.lang)
         render.sync(vault)
-    config.update(vault_path=str(target))
+    config.update(vault_path=str(target), engine=args.engine)
     print(("기존 위키를 불러왔습니다: " if existing else "새 위키를 만들었습니다: ") + str(target))
     print(f"논문 폴더: {vault.pdf_dir}")
     if args.skill:
-        from . import integration
+        from . import integration, runner
 
-        _print_skill_installed(integration.install(str(target)))
+        if runner.engine() == "codex":
+            _print_codex_installed(integration.install_codex(str(target)))
+        else:
+            _print_skill_installed(integration.install(str(target)))
     else:
-        print("Claude Code 스킬은 컴퓨터마다 한 번 설치합니다: paperwiki claude-install")
+        print("스킬은 컴퓨터마다 한 번 설치합니다: paperwiki claude-install (Claude Code) · paperwiki codex-install (Codex)")
     return 0
 
 
@@ -929,6 +933,51 @@ def _print_skill_installed(skill: Path) -> None:
     print('Claude Code 에서 "paper wiki 열어줘" 하면 웹 화면이 열립니다 (논문 넣기 · 학습 · 위키 정리는 웹에서).')
     print('글을 쓸 때는 "이 문장에 인용할 문헌을 paper wiki에서 찾아줘" 하면 위키에서 찾아 인용합니다.')
     print("스킬은 새 Claude Code 세션부터 보입니다 (또는 /reload-skills). 점검: paperwiki doctor")
+
+
+def _print_codex_installed(skill: Path) -> None:
+    print(f"Codex 스킬을 설치했습니다: {skill}")
+    print('Codex 에서 "paper wiki 열어줘" 하면 웹 화면이 열리고, "이 문장에 인용할 문헌을 paper wiki에서 찾아줘" 하면 위키에서 찾아 인용합니다.')
+    print("스킬은 새 Codex 세션부터 보입니다.")
+
+
+def cmd_codex_install(_args) -> int:
+    from . import integration, runner
+
+    _print_codex_installed(integration.install_codex(str(_vault().root)))
+    if runner.engine() != "codex":
+        print("웹에서 논문을 읽는 일은 아직 Claude Code 가 합니다. Codex 로 바꾸려면: paperwiki engine codex")
+    return 0
+
+
+def cmd_engine(args) -> int:
+    """웹에서 논문을 읽을 프로그램 (Claude Code 또는 Codex)."""
+    from . import codex, runner
+
+    if args.model is not None:
+        try:
+            config.update(codex_model=codex.normalize_model(args.model))
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+    if args.name:
+        runner.set_engine(args.name)
+        print(f"웹에서 논문을 읽을 프로그램을 {runner.engine_name()} (으)로 정했습니다. 이 컴퓨터에만 적용됩니다.")
+    print(_engine_line(runner.engine_status(refresh=True)))
+    if not args.name:
+        print("바꾸려면: paperwiki engine claude | codex" + ("  (모델은 --model <이름>, 비우려면 --model default)" if runner.engine() == "codex" else ""))
+    return 0
+
+
+def _engine_line(status: dict) -> str:
+    name = status["name"]
+    if not status["installed"]:
+        return f"{name}: 이 컴퓨터에서 찾지 못함 → {status['install_url']}"
+    if status["logged_in"] is False:
+        return f"{name}: 설치되어 있음 · 로그인 필요 → 웹의 [로그인 창 열기] 또는 터미널에서 {status['login_command']}"
+    who = " · ".join(x for x in (status.get("email"), status.get("plan")) if x)
+    state = "로그인됨" + (f" ({who})" if who else "") if status["logged_in"] else "로그인 상태를 확인하지 못함"
+    return f"{name}: 설치되어 있음 · {state} · 모델 {status.get('model') or '기본값'}"
 
 
 def cmd_claude_install(_args) -> int:
@@ -1127,6 +1176,13 @@ def cmd_doctor(_args) -> int:
     if ready:
         st = integration.status(path)
         print(f"Claude 스킬    : {'설치됨' if st['installed'] and st['current'] else '다시 설치 필요 (paperwiki claude-install)' if st['installed'] else '미설치 (paperwiki claude-install)'}  ({st['path']})")
+        cx = integration.codex_status(path)
+        if runner.engine() == "codex" or cx["installed"]:
+            print(f"Codex 스킬     : {'설치됨' if cx['current'] else '다시 설치 필요 (paperwiki codex-install)' if cx['installed'] else '미설치 (paperwiki codex-install)'}  ({cx['path']})")
+    if runner.engine() == "codex":
+        print("논문 읽기      : " + _engine_line(runner.engine_status(refresh=True)) + "  (바꾸려면 paperwiki engine claude)")
+    else:
+        print("논문 읽기      : Claude Code  (Codex 로 바꾸려면 paperwiki engine codex)")
     print(f"읽기 에이전트  : 모델 {integration.reader_model()}  (바꾸려면 paperwiki reader-model <sonnet|opus|haiku|inherit>)")
     if ready:
         from . import dream
@@ -1157,7 +1213,7 @@ def cmd_doctor(_args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     _utf8_stdout()
-    parser = argparse.ArgumentParser(prog="paperwiki", description="논문 PDF → (Claude Code 가 읽고 제안) → 사람 검토 → 개인 문헌 위키")
+    parser = argparse.ArgumentParser(prog="paperwiki", description="논문 PDF → (Claude Code 또는 Codex 가 읽고 제안) → 사람 검토 → 개인 문헌 위키")
     parser.add_argument("--version", action="version", version=f"paperwiki {__version__}")
     sub = parser.add_subparsers(dest="cmd")
 
@@ -1309,11 +1365,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--vault", help="위키 폴더 경로 (생략하면 선택지를 보여줍니다). 기존 위키의 경로면 그대로 불러옵니다")
     p.add_argument("--list", action="store_true", help="저장 위치 후보만 보여 주고 끝낸다 (묻지 않음). --json 과 함께 쓸 수 있다")
     p.add_argument("--json", action="store_true", help="--list 의 결과를 JSON 으로")
-    p.add_argument("--skill", action="store_true", help="저장 위치를 정한 뒤 Claude Code 스킬과 읽기 에이전트도 설치한다")
+    p.add_argument("--skill", action="store_true", help="저장 위치를 정한 뒤 스킬(과 Claude Code 의 읽기 에이전트)도 설치한다")
     p.add_argument("--lang", default="ko", choices=["ko", "en"])
+    p.add_argument("--engine", choices=["claude", "codex"], help="논문을 읽을 프로그램 (기본은 지금 설정 그대로, 처음이면 claude). --skill 은 이 프로그램의 스킬을 설치한다")
     p.set_defaults(fn=cmd_setup)
 
     sub.add_parser("claude-install", help="Claude Code 스킬과 논문 읽기 에이전트 설치").set_defaults(fn=cmd_claude_install)
+
+    sub.add_parser("codex-install", help="Codex 스킬 설치").set_defaults(fn=cmd_codex_install)
+
+    p = sub.add_parser("engine", help="웹에서 논문을 읽을 프로그램 보기·바꾸기: claude(Claude Code, 기본) | codex")
+    p.add_argument("name", nargs="?", choices=["claude", "codex"])
+    p.add_argument("--model", help="Codex 로 읽을 때의 모델 이름 (default 면 Codex 에서 쓰는 모델 그대로)")
+    p.set_defaults(fn=cmd_engine)
 
     p = sub.add_parser("dream", help="위키 정리(dream cycle): 흩어진 같은 주장을 찾아 합치기를 제안하고, 고른 것만 합친다")
     p.add_argument("action", nargs="?", choices=["status", "prepare", "propose", "review", "apply", "reject", "merge", "done", "discard", "undo", "history", "apart", "model"],

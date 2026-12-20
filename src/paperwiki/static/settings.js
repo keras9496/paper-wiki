@@ -226,7 +226,7 @@
         const res = await api("POST", "/api/vault", { path, language: lang.value, confirm_nonempty: confirmNonEmpty });
         const s = res.summary || {};
         const message = res.connected_existing
-          ? `기존 위키를 불러왔습니다 · 문헌 ${s.papers ?? "?"}편 · 키워드 ${s.keywords ?? "?"}개. Claude Code 스킬과 Zotero 연결은 컴퓨터마다 따로이므로 아래에서 한 번씩 설정해 주세요.`
+          ? `기존 위키를 불러왔습니다 · 문헌 ${s.papers ?? "?"}편 · 키워드 ${s.keywords ?? "?"}개. 스킬과 Zotero 연결은 컴퓨터마다 따로이므로 아래에서 한 번씩 설정해 주세요.`
           : "새 위키를 만들었습니다.";
         results.vault = { ok: true, text: message };
         changingVault = false;
@@ -316,27 +316,67 @@
     );
   }
 
-  // ── 2. Claude Code 스킬 ──
-  function claudeStep() {
-    const c = data.claude;
+  // ── 2. 논문을 읽을 프로그램 · 스킬 ──
+  const ENGINES = {
+    claude: { name: "Claude Code", desc: "Claude 요금제의 사용량을 씁니다. PDF를 그림까지 그대로 읽고, 대화에서 논문을 정리할 수도 있습니다." },
+    codex: { name: "Codex", desc: "ChatGPT 요금제의 사용량을 씁니다. PDF에서 뽑은 글로 읽으므로 그림 속 내용은 보지 못합니다 (스캔한 쪽은 그림으로 바꿔 읽습니다)." },
+  };
+
+  async function chooseEngine(engine) {
+    if (engine === data.engine.chosen) return;
+    try {
+      const res = await api("POST", "/api/engine", { engine });
+      Object.assign(document.body.dataset, { engine: res.engine, engineName: res.engine_name, aiName: res.ai_name });
+      results.engine = { ok: true, text: `이제 ${res.engine_name}가 논문을 읽습니다. 이 컴퓨터에만 적용됩니다.` };
+      delete results.skill;
+      await Claude.refreshAll(false);
+    } catch (err) {
+      results.engine = { ok: false, text: err.message };
+    }
+    await reload();
+  }
+
+  function codexModel() {
+    const e = data.engine;
+    const input = h("input", { class: "input", type: "text", value: e.codex_model, placeholder: e.codex_default ? `비워 두면 Codex에서 쓰는 모델 (${e.codex_default})` : "비워 두면 Codex의 기본 모델", "aria-label": "Codex 모델", spellcheck: false, style: "max-width:360px" });
+    const save = (btn) => run("codexModel", btn, () => api("POST", "/api/engine", { codex_model: input.value }), (r) => `저장했습니다. 쓰는 모델: ${r.model || "Codex의 기본 모델"}`);
+    return [h("div", { class: "group-label" }, "Codex 모델"), h("div", { class: "inline" }, input, h("button", { class: "btn btn-sm", type: "button", onclick: (ev) => save(ev.currentTarget) }, "저장")), statusLine("codexModel")];
+  }
+
+  function engineStep() {
+    const chosen = data.engine.chosen;
+    const { name } = ENGINES[chosen];
+    const c = chosen === "codex" ? data.codex : data.claude;
     const ready = c && c.installed && c.current;
     const state = !c ? "저장 위치를 먼저 정해 주세요." : !c.installed ? "아직 설치되지 않았습니다." : c.current ? "설치되어 있습니다." : "위키 위치나 프로그램이 바뀌었습니다. 다시 설치해 주세요.";
-    const ask = (text) => h("button", { class: "ask", type: "button", dataset: { copy: text }, title: "눌러서 복사" }, h("span", { class: "ask-mark" }, "Claude Code"), h("span", { class: "ask-text" }, text), h("span", { class: "ask-copy" }, "복사"));
-    const login = h("div", { style: "margin-bottom:16px" });
+    const ask = (text) => h("button", { class: "ask", type: "button", dataset: { copy: text }, title: "눌러서 복사" }, h("span", { class: "ask-mark" }, name), h("span", { class: "ask-text" }, text), h("span", { class: "ask-copy" }, "복사"));
+    const login = h("div", { style: "margin:16px 0" });
     Claude.mount(login, { compact: true });
+    const choice = (key) =>
+      h(
+        "label",
+        { class: "choice" },
+        h("input", { type: "radio", name: "engine", value: key, checked: key === chosen, onchange: () => chooseEngine(key) }),
+        h("div", {}, h("div", { class: "t" }, ENGINES[key].name), h("div", { class: "d" }, ENGINES[key].desc)),
+      );
     return step(
       2,
       ready,
-      "Claude Code",
-      "논문을 읽는 일은 이 컴퓨터의 Claude Code가 합니다. 이 화면에서 PDF를 넣거나 학습 · 위키 정리를 시작하면 Claude Code를 뒤에서 실행하고, 사용량은 평소 쓰는 Claude 요금제에서 쓰입니다 (API 키는 필요 없습니다). 스킬을 설치하면 Claude Code 대화에서 “paper wiki 열어줘”로 이 화면을 열고, 글을 쓸 때 위키에서 인용할 문헌을 찾을 수 있습니다.",
+      "논문을 읽을 프로그램",
+      "PDF를 넣거나 학습 · 위키 정리를 시작하면 여기서 고른 프로그램을 뒤에서 실행합니다. 둘 다 평소 쓰는 요금제로 동작하고 API 키는 필요 없습니다. 위키와 검토 방식은 같으며, 언제든 바꿀 수 있습니다.",
+      h("div", { id: "engine" }, choice("claude"), choice("codex")),
+      statusLine("engine"),
       login,
-      h("p", {}, h("span", { class: "badge" + (ready ? " ok" : " warn") }, "스킬 · " + state), c ? h("span", {}, " ", h("code", { class: "path" }, c.path)) : null),
-      h("p", { class: "hint", style: "margin-top:8px" }, "스킬 파일과 논문 읽기 · 위키 정리 에이전트 파일이 사용자 폴더의 .claude 안에 설치됩니다. 위키 경로가 컴퓨터마다 다르므로 컴퓨터마다 한 번씩 설치합니다."),
-      h("div", { class: "inline", style: "margin-top:18px" }, h("button", { class: "btn" + (ready ? "" : " btn-primary"), type: "button", disabled: !c, onclick: (e) => run("claude", e.currentTarget, () => api("POST", "/api/claude/install"), "스킬을 설치했습니다. 새 Claude Code 세션부터 보입니다 (또는 /reload-skills).") }, c && c.installed ? "다시 설치" : "스킬 설치")),
-      statusLine("claude"),
+      chosen === "codex" ? codexModel() : null,
+      h("div", { class: "group-label" }, `${name} 스킬`),
+      h("p", { class: "muted" }, `스킬을 설치하면 ${name} 대화에서 “paper wiki 열어줘”로 이 화면을 열고, 글을 쓸 때 위키에서 인용할 문헌을 찾을 수 있습니다.`),
+      h("p", { style: "margin-top:10px" }, h("span", { class: "badge" + (ready ? " ok" : " warn") }, "스킬 · " + state), c ? h("span", {}, " ", h("code", { class: "path" }, c.path)) : null),
+      h("p", { class: "hint", style: "margin-top:8px" }, (chosen === "codex" ? "스킬 파일이 사용자 폴더의 .codex 안에 설치됩니다." : "스킬 파일과 논문 읽기 · 위키 정리 에이전트 파일이 사용자 폴더의 .claude 안에 설치됩니다.") + " 위키 경로가 컴퓨터마다 다르므로 컴퓨터마다 한 번씩 설치합니다."),
+      h("div", { class: "inline", style: "margin-top:18px" }, h("button", { class: "btn" + (ready ? "" : " btn-primary"), type: "button", disabled: !c, onclick: (e) => run("skill", e.currentTarget, () => api("POST", `/api/${chosen}/install`), `스킬을 설치했습니다. 새 ${name} 세션부터 보입니다${chosen === "codex" ? "" : " (또는 /reload-skills)"}.`) }, c && c.installed ? "다시 설치" : "스킬 설치")),
+      statusLine("skill"),
       ready
         ? [
-            h("div", { class: "group-label" }, "Claude Code 에서 이렇게 요청하세요"),
+            h("div", { class: "group-label" }, `${name}에서 이렇게 요청하세요`),
             ask("paper wiki 열어줘"),
             ask("이 문단에 paper wiki를 근거로 선행연구를 넣어줘"),
             ask("이 주장에 인용할 논문을 paper wiki에서 찾아줘"),
@@ -364,13 +404,13 @@
     fill(
       root,
       vaultStep(),
-      claudeStep(),
+      engineStep(),
       zoteroStep(),
       obsidianStep(),
       ready ? h("div", { class: "inline", style: "margin: 32px 0 0 60px" }, h("a", { class: "btn btn-primary btn-lg", href: "/inbox" }, "논문 넣는 방법 보기"), h("a", { class: "btn btn-lg", href: "/wiki" }, "위키 둘러보기")) : null,
     );
-    if (location.hash === "#zotero") {
-      const el = $$(".step", root)[2];
+    if (location.hash === "#zotero" || location.hash === "#engine") {
+      const el = $$(".step", root)[location.hash === "#zotero" ? 2 : 1];
       if (el) el.scrollIntoView({ block: "start" });
       history.replaceState(null, "", location.pathname);
     }

@@ -1,6 +1,6 @@
 """Claude Code 연동: 스킬과 논문 읽기 · 위키 정리 에이전트를 설치한다.
 
-위키의 일(논문 넣기 · 검토 · 학습하며 정리 · 위키 정리 · 탐색)은 웹 화면에서 하고, 웹이 필요할 때 Claude Code 를
+위키의 일(논문 넣기 · 검토 · 학습하며 정리 · 위키 정리 · 탐색)은 웹 화면에서 하고, 웹이 필요할 때 Claude Code 나 Codex 를
 뒤에서 실행한다 (runner.py). Claude Code 대화에서 `paper-wiki` 스킬이 하는 일은 웹 화면을 열어 주는 것과,
 글을 쓸 때 위키에서 인용할 문헌을 찾는 것이다. 사용자가 원하면 대화에서 논문을 넣거나 위키를 정리할 수도 있다.
 설치되는 파일은 세 개다.
@@ -8,6 +8,9 @@
 - ~/.claude/skills/paper-wiki/SKILL.md      절차와 이 컴퓨터에서의 위치(위키 폴더, 명령 경로)
 - ~/.claude/agents/paper-wiki-reader.md     논문 한 편을 읽어 (주장 → 인용된 문헌) 제안 파일을 쓰는 서브에이전트 (읽기·쓰기 도구만)
 - ~/.claude/agents/paper-wiki-dreamer.md    위키의 주장 목록을 읽고 같은 주장으로 합칠 묶음을 제안하는 서브에이전트 (읽기·쓰기 도구만)
+
+Codex 에는 스킬 파일 하나만 설치한다 (~/.codex/skills/paper-wiki/SKILL.md). 하는 일은 같다: 웹 화면 열기 · 인용할 문헌 찾기.
+논문 읽기와 위키 정리를 대화에서 하는 절차(부록 A · D)는 서브에이전트가 필요하므로 뺀다 — 그 일은 웹에서 한다.
 
 위키 폴더 경로는 기기마다 다르므로(구글 드라이브의 드라이브 문자 등) 기기마다 한 번씩 설치한다.
 파일에는 경로와 사용법만 들어가고 비밀값은 들어가지 않는다.
@@ -87,7 +90,7 @@ SKILL_BODY = r"""# Paper Wiki
 ## 쓰는 방식 — 웹 화면이 작업 공간이다
 
 Paper Wiki 의 일은 대부분 **웹 화면**에서 한다. 웹 화면은 이 컴퓨터에서만 열리고(127.0.0.1), 논문을 읽어야 할 때는
-이 컴퓨터의 Claude Code 를 뒤에서 실행해 읽기 · 학습 · 정리 에이전트에게 맡긴다 (명령 실행 · 웹 접근 없이, 작업 폴더의 파일만 읽고 쓰게).
+설정에서 고른 프로그램(Claude Code 또는 Codex)을 뒤에서 실행해 읽기 · 학습 · 정리를 맡긴다 (명령 실행 · 웹 접근 없이).
 
 | 사용자가 하려는 일 | 어디서 |
 |---|---|
@@ -113,11 +116,11 @@ Paper Wiki 의 일은 대부분 **웹 화면**에서 한다. 웹 화면은 이 �
 
 | 화면 | 언제 | 사용자에게 알릴 것 |
 |---|---|---|
-| `inbox` | 논문 넣기 · 학습하며 정리 · 검토 | PDF 를 화면에 끌어다 놓고, 올리기 전에 [바로 정리] 또는 [학습하며 정리](읽기 언어: 영어 원문 · 한국어 번역 · 나란히)를 고른다. Claude Code 가 뒤에서 읽고, 끝나면 [검토하기] · [학습 시작]이 나온다. 검토하고 승인한 것만 위키에 들어간다. 이미 논문 폴더에 넣어 둔 PDF 는 그 줄의 단추로 시작한다. |
-| `study` | 학습하던 논문 이어 하기 · 복습 | 파트마다 원문(PDF) · 번역을 읽고 아래 퀴즈에 답한다. [정답 보기]로 모범 답과 비교하거나 [Claude 에게 채점받기]. 그 파트에서 뽑힌 인용 문장을 확인하고, 다 읽으면 [위키에 등록]. |
+| `inbox` | 논문 넣기 · 학습하며 정리 · 검토 | PDF 를 화면에 끌어다 놓고, 올리기 전에 [바로 정리] 또는 [학습하며 정리](읽기 언어: 영어 원문 · 한국어 번역 · 나란히)를 고른다. 뒤에서 읽고, 끝나면 [검토하기] · [학습 시작]이 나온다. 검토하고 승인한 것만 위키에 들어간다. 이미 논문 폴더에 넣어 둔 PDF 는 그 줄의 단추로 시작한다. |
+| `study` | 학습하던 논문 이어 하기 · 복습 | 파트마다 원문(PDF) · 번역을 읽고 아래 퀴즈에 답한다. [정답 보기]로 모범 답과 비교하거나 [채점받기]. 그 파트에서 뽑힌 인용 문장을 확인하고, 다 읽으면 [위키에 등록]. |
 | `dream` | 위키 정리 | [정리 시작] → 제안이 나오면 두 주장을 나란히 보며 [합치기] · [다른 주장]. 합친 것은 되돌릴 수 있다. |
 | (없음) | 둘러보기 · 그 밖 | 홈에서 키워드 · 문헌 · 지도로 간다. |
-| `settings` | 저장 위치 · Zotero · 스킬 · Claude Code 로그인 | |
+| `settings` | 저장 위치 · Zotero · 스킬 · 논문을 읽을 프로그램(Claude Code / Codex)과 로그인 | |
 
 - 웹이 "Claude Code 로그인이 필요합니다"라고 하면, 화면의 [로그인 창 열기]를 누르거나 터미널에서 `claude` 를 실행해 `/login` 하면 된다고
   알려 준다. 로그인은 사용자가 직접 한다 — 대신 하거나 우회하지 않는다.
@@ -323,6 +326,69 @@ Paper Wiki 의 일은 대부분 **웹 화면**에서 한다. 웹 화면은 이 �
 - `PW dream model` — 위키 정리 에이전트가 쓰는 모델 보기. `PW dream model sonnet` 처럼 바꾼다. 사용자가 바꿔 달라고 할 때만 바꾼다.
 - `PW doctor` — 위키 폴더, Zotero, 스킬 설치 상태, 읽기 에이전트의 모델, 위키 정리 상태를 점검한다.
 """
+
+
+def _codex_body() -> str:
+    """Codex 용 본문: 같은 글에서 Claude Code 의 서브에이전트 · 도구에 기대는 부분을 빼거나 바꾼다."""
+    body = re.sub(r"(?s)## 부록 A\. .*?(?=## E\. 관리)", "", SKILL_BODY)
+    swaps = [
+        (
+            "사용자가 웹 대신 이 대화에서 해 달라고 분명히 말하거나, 웹의 작업이 실패해 \"대화에서 이어서 해줘\"라고 하면 부록의 절차(부록 A · 부록 D)로 한다.",
+            "논문 읽기 · 학습 자료 만들기 · 위키 정리는 이 대화에서 하지 않는다. 웹의 작업이 실패했다고 하면 `PW open inbox` 로 화면을 열고, 그 줄에 적힌 이유와 [다시 시도]를 알려 준다 (끝난 부분은 건너뛰고 이어서 한다).\n\n"
+            "`PW` 명령은 지금 작업하는 폴더 밖에 있는 위키 폴더를 읽고, 웹 화면은 새 창으로 띄운다. 샌드박스가 명령을 막으면 사용자에게 승인을 요청한다. 막힌 것을 다른 방법으로 우회하지 않는다.",
+        ),
+        ("- 웹이 \"Claude Code 로그인이 필요합니다\"라고 하면, 화면의 [로그인 창 열기]를 누르거나 터미널에서 `claude` 를 실행해 `/login` 하면 된다고\n  알려 준다.", "- 웹이 로그인이 필요하다고 하면, 화면의 [로그인 창 열기]를 누르면 된다고 알려 준다."),
+        ("`PW prepare` 로 정리를 시작하지 않는다 (부록 A 의 경우는 예외).", "`PW prepare` 로 정리를 시작하지 않는다."),
+        ("필요한 논문을 A 절차로 추가하자고 제안한다.", "필요한 논문을 웹의 `새 논문` 에서 추가하자고 제안한다."),
+        (
+            "- `PW reader-model` — 논문 읽기 에이전트가 쓰는 모델 보기. `PW reader-model opus` 처럼 바꾼다 (sonnet · opus · haiku · inherit · 모델 ID).\n"
+            "  사용자가 바꿔 달라고 할 때만 바꾼다.\n"
+            "- `PW dream model` — 위키 정리 에이전트가 쓰는 모델 보기. `PW dream model sonnet` 처럼 바꾼다. 사용자가 바꿔 달라고 할 때만 바꾼다.",
+            "- `PW engine` — 웹에서 논문을 읽을 프로그램과 모델 보기. `PW engine codex` · `PW engine claude` 로 바꾼다 (`--model <이름>` 은 Codex 로 읽을 때의 모델).\n"
+            "  사용자가 바꿔 달라고 할 때만 바꾼다.",
+        ),
+        ("- `PW doctor` — 위키 폴더, Zotero, 스킬 설치 상태, 읽기 에이전트의 모델, 위키 정리 상태를 점검한다.", "- `PW doctor` — 위키 폴더, Zotero, 스킬 설치 상태, 논문을 읽을 프로그램, 위키 정리 상태를 점검한다."),
+    ]
+    for old, new in swaps:
+        if old not in body:  # 본문을 고치면서 여기를 빠뜨리면 테스트가 잡는다
+            raise ValueError(f"Codex 스킬에서 바꿀 문장을 찾지 못했습니다: {old[:60]}")
+        body = body.replace(old, new)
+    return body
+
+
+def codex_skill_path() -> Path:
+    from . import codex
+
+    return codex.home() / "skills" / SKILL_NAME / "SKILL.md"
+
+
+def codex_skill_text(vault_path: str) -> str:
+    vault, pw, pw_ps = Path(vault_path), cli_command("bash"), cli_command("powershell")
+    shell_note = f" (PowerShell 에서는 `{pw_ps}`)" if pw_ps != pw else ""
+    head = f"---\nname: {SKILL_NAME}\ndescription: {json.dumps(SKILL_DESCRIPTION, ensure_ascii=False)}\n---\n\n"
+    # Windows PowerShell 5.1 은 BOM 없는 UTF-8 을 깨진 글자로 읽는다: 첫 줄에 영어로 읽는 법을 적어 둔다
+    head += "<!-- This file is UTF-8. In Windows PowerShell read it with: Get-Content -Encoding UTF8 -LiteralPath <this file> -->\n\n"
+    return head + _codex_body().format(vault=vault.as_posix(), pdf_dir=(vault / "pdf").as_posix(), pw=pw, shell_note=shell_note, agent=AGENT_NAME, dreamer=DREAMER_NAME)
+
+
+def install_codex(vault_path: str) -> Path:
+    _write(codex_skill_path(), codex_skill_text(vault_path))
+    return codex_skill_path()
+
+
+def codex_status(vault_path: str) -> dict:
+    try:
+        text = codex_skill_path().read_text(encoding="utf-8")
+    except OSError:
+        text = None
+    return {"installed": text is not None, "current": text is not None and text == codex_skill_text(vault_path), "path": str(codex_skill_path())}
+
+
+def engine_skill(vault_path: str) -> dict:
+    """지금 고른 프로그램의 스킬 상태 (홈 · 새 논문 화면의 안내에 쓴다)."""
+    from . import runner
+
+    return codex_status(vault_path) if runner.engine() == "codex" else status(vault_path)
 
 
 def skill_path() -> Path:

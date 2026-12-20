@@ -42,12 +42,24 @@ def no_real_zotero_or_claude(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def no_real_codex(monkeypatch, tmp_path):
+    """기본값: Codex 가 없는 컴퓨터. 스킬은 사용자의 ~/.codex 가 아니라 임시 폴더에 설치된다."""
+    from paperwiki import codex
+
+    monkeypatch.setattr(codex, "exe", lambda: None)
+    monkeypatch.setattr(codex, "home", lambda: tmp_path / "codex-home")
+    codex.forget_auth()
+
+
+@pytest.fixture(autouse=True)
 def no_real_claude_runs(monkeypatch):
     """기본값: Claude Code 는 설치 · 로그인되어 있지만, 진짜로 실행하지는 않는다 (실행이 필요한 테스트는 가짜를 넣는다)."""
     from paperwiki import runner
 
     def refuse(*_args, **_kwargs):
-        raise AssertionError("테스트에서 진짜 Claude Code 를 실행하려 했습니다")
+        raise AssertionError("테스트에서 진짜 Claude Code · Codex 를 실행하려 했습니다")
+
+    monkeypatch.setattr(runner, "run_codex", refuse)
 
     monkeypatch.setattr(runner, "auth_status", lambda refresh=False: {"installed": True, "logged_in": True, "email": "", "plan": ""})
     monkeypatch.setattr(runner, "run_claude", refuse)

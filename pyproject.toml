@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paperwiki"
-version = "0.9.0"
-description = "논문 PDF 를 Claude Code 가 읽고 제안한 주장·키워드를 검토해 개인 위키로 쌓는 도구 (Claude Code 스킬 + 구글 드라이브 + Zotero + 웹 탐색)"
+version = "0.10.0"
+description = "논문 PDF 를 Claude Code 또는 Codex 가 읽고 제안한 주장·키워드를 검토해 개인 위키로 쌓는 도구 (Claude Code 스킬 + 구글 드라이브 + Zotero + 웹 탐색)"
 readme = "README.md"
 license = "PolyForm-Noncommercial-1.0.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -17,6 +17,7 @@ dependencies = [
     "httpx>=0.27",
     "keyring>=24",
     "pypdf>=4",
+    "pypdfium2>=4.30",
     "pillow>=10",
 ]
 

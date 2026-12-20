@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import uvicorn  # noqa: E402
 from pypdf import PdfWriter  # noqa: E402
 
-from paperwiki import config, gdrive, integration, library, render, server, wiki  # noqa: E402
+from paperwiki import codex, config, gdrive, integration, library, render, server, wiki  # noqa: E402
 from paperwiki.store import Vault  # noqa: E402
 
 
@@ -273,6 +273,7 @@ def main() -> None:
     # 스킬은 사용자의 ~/.claude 가 아니라 임시 폴더에 설치된다
     integration.skill_path = lambda: ROOT / "claude-home" / "skills" / "paper-wiki" / "SKILL.md"
     integration.agent_path = lambda: ROOT / "claude-home" / "agents" / "paper-wiki-reader.md"
+    codex.home = lambda: ROOT / "codex-home"
     integration.claude_code_installed = lambda: "--no-claude" not in sys.argv
     if "--existing" in sys.argv:
         # 다른 컴퓨터에서 lab@example.org 계정의 드라이브(하위 폴더)에 만들어 둔 위키. 이 컴퓨터의 설정은 비어 있다.

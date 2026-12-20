@@ -5,7 +5,7 @@
 <header class="page-head">
   <div class="eyebrow">새 논문 · 검토</div>
   <h1>논문을 넣고, 검토해서 위키에 쌓습니다</h1>
-  <p class="lead">PDF를 끌어다 놓으면 논문 폴더에 저장되고, 이 컴퓨터의 Claude Code가 뒤에서 읽어 인용 문장마다 주장과 인용된 문헌을 제안합니다. 검토하고 승인한 것만 위키에 들어갑니다.</p>
+  <p class="lead">PDF를 끌어다 놓으면 논문 폴더에 저장되고, 이 컴퓨터의 {{ engine_name }}가 뒤에서 읽어 인용 문장마다 주장과 인용된 문헌을 제안합니다. 검토하고 승인한 것만 위키에 들어갑니다.</p>
 </header>
 
 <div id="inbox" data-pdf-dir="{{ pdf_dir }}">
@@ -53,7 +53,7 @@
 <section class="section" id="jobs-section" hidden>
   <div class="section-head"><h2 id="jobs-title">정리하는 중</h2><span class="n" id="jobs-n"></span><button class="more link-btn" type="button" id="jobs-clear" hidden>끝난 것 지우기</button></div>
   <div class="card flush rows" id="jobs"></div>
-  <p class="hint" style="margin-top: 10px" id="jobs-hint" hidden>Claude Code가 이 컴퓨터에서 읽고 있습니다. 한 편에 수 분에서 십여 분 걸리고, 그동안 <b>Paper Wiki 검은 창을 닫지 마세요.</b> 이 화면은 닫아도 됩니다.</p>
+  <p class="hint" style="margin-top: 10px" id="jobs-hint" hidden>{{ engine_name }}가 이 컴퓨터에서 읽고 있습니다. 한 편에 수 분에서 십여 분 걸리고, 그동안 <b>Paper Wiki 검은 창을 닫지 마세요.</b> 이 화면은 닫아도 됩니다.</p>
 </section>
 
 <section class="section" id="pending-section"{% if not queue %} hidden{% endif %}>
@@ -91,10 +91,14 @@
 
 <section class="section">
   <details class="fold-hint">
-    <summary>Claude Code 대화에서 하고 싶다면</summary>
+    <summary>대화에서 하고 싶다면</summary>
+    {% if engine == "codex" %}
+    <p class="hint" style="margin: 10px 0">대화에서 논문을 정리하는 것은 Claude Code에서만 됩니다. Codex로는 이 화면에서 정리해 주세요. 실패한 작업은 [다시 시도]를 누르면 끝난 부분을 건너뛰고 이어서 합니다.</p>
+    {% else %}
     <p class="hint" style="margin: 10px 0">웹에서 정리가 실패했거나 대화에서 직접 하고 싶을 때는 Claude Code에 이렇게 요청하세요. 같은 검토안이 만들어지고, 이 화면에서도 이어서 검토할 수 있습니다.</p>
     {{ ask_claude("논문 폴더에 넣은 새 논문을 위키에 정리해줘") }}
     {% if not (skill.installed and skill.current) %}<p class="hint" style="margin-top: 12px">이 컴퓨터에는 아직 Claude Code 스킬이 설치되지 않았습니다. <a class="link" href="/settings">설정에서 설치</a></p>{% endif %}
+    {% endif %}
   </details>
 </section>
 

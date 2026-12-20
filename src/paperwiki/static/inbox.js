@@ -8,7 +8,7 @@
   const LANGS = { en: "영어 원문", ko: "한국어 번역", both: "나란히" };
   const MODES = { read: "바로 정리", study: "학습하며 정리", upload: "올리기만" };
   const MODE_NOTE = {
-    read: "올리면 Claude Code가 바로 읽고, 인용 문장마다 주장과 인용된 문헌을 제안합니다. 끝나면 [검토하기]가 나옵니다.",
+    read: `올리면 ${engineName()}가 바로 읽고, 인용 문장마다 주장과 인용된 문헌을 제안합니다. 끝나면 [검토하기]가 나옵니다.`,
     study: "인용 정리와 함께 학습 자료를 만듭니다: 논문을 파트로 나누고, 파트마다 퀴즈 2~3개와 (한국어를 고르면) 문단별 번역. 번역은 논문 전체를 새로 쓰는 일이라 시간과 사용량이 꽤 더 듭니다.",
     upload: "논문 폴더에 저장만 합니다. 아래 '논문 폴더의 새 PDF'에서 나중에 정리를 시작할 수 있습니다.",
   };
@@ -154,7 +154,7 @@
       return job;
     } catch (err) {
       const told = await Claude.explain(err);
-      const note = told ? "논문 폴더에 저장했습니다. Claude Code에 로그인한 뒤 아래 '논문 폴더의 새 PDF'에서 정리를 시작해 주세요." : err.message;
+      const note = told ? `논문 폴더에 저장했습니다. ${engineName()}에 로그인한 뒤 아래 '논문 폴더의 새 PDF'에서 정리를 시작해 주세요.` : err.message;
       if (item) Object.assign(item, { state: "error", note });
       else if (!told) toast(err.message, "err");
       return null;

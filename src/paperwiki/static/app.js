@@ -3,6 +3,10 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+// 논문을 읽을 프로그램의 이름 (설정에서 고른다): "Claude Code" | "Codex", 그리고 짧은 이름 "Claude" | "Codex"
+const engineName = () => document.body.dataset.engineName || "Claude Code";
+const aiName = () => document.body.dataset.aiName || "Claude";
+
 /** DOM 요소를 만든다. 문자열은 항상 텍스트로 들어가므로 따로 이스케이프할 필요가 없다. */
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);

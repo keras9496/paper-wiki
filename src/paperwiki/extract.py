@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -35,6 +36,9 @@ CLAIMS_FILE = "wiki_claims.md"  # 위키에 이미 있는 주장 목록 (같은 
 CLAIMS_PER_FILE = 40  # 제안 파일 하나에 담는 주장 수 (한 번에 쓸 수 있는 분량을 넘지 않게)
 BRIEF_FILE = "brief.md"
 ITEM_TYPES = ("journalArticle", "conferencePaper", "preprint", "thesis", "book", "bookSection", "report", "other")
+
+
+PDFIUM_LOCK = threading.Lock()  # pdfium 은 한 번에 한 스레드만 쓸 수 있다
 
 
 class ProposalError(Exception):

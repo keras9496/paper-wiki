@@ -15,9 +15,9 @@
 </svg>
 {%- endmacro -%}
 
-{#- Claude Code 에 그대로 붙여 넣을 요청문 (누르면 복사된다) -#}
-{%- macro ask_claude(text) -%}
-<button class="ask" type="button" data-copy="{{ text }}" title="눌러서 복사"><span class="ask-mark">Claude Code</span><span class="ask-text">{{ text }}</span><span class="ask-copy">복사</span></button>
+{#- Claude Code · Codex 에 그대로 붙여 넣을 요청문 (누르면 복사된다) -#}
+{%- macro ask_claude(text, who="Claude Code") -%}
+<button class="ask" type="button" data-copy="{{ text }}" title="눌러서 복사"><span class="ask-mark">{{ who }}</span><span class="ask-text">{{ text }}</span><span class="ask-copy">복사</span></button>
 {%- endmacro -%}
 
 {#- 컬렉션 고르기 줄. base: 이 화면의 주소 (물음표를 포함해 넘길 수 있다), add: [+ 새 컬렉션] 을 붙일지 -#}

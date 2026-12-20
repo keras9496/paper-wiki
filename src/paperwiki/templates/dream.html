@@ -85,7 +85,7 @@
   {% elif not st.pending and st.groups >= 2 %}
   <div class="dream-status-side" id="dream-start">
     <button class="btn btn-primary" type="button" data-dream-start>정리 시작</button>
-    <p class="hint" data-dream-note>정리 에이전트(Claude Code)가 이 컴퓨터에서 위키의 주장을 읽고 제안을 만듭니다. 몇 분에서 십여 분 걸리고, 그동안 Paper Wiki 검은 창을 닫지 마세요. {{ "지금 해도 됩니다." if not st.due else "" }}</p>
+    <p class="hint" data-dream-note>{{ engine_name }}가 이 컴퓨터에서 위키의 주장을 읽고 제안을 만듭니다. 몇 분에서 십여 분 걸리고, 그동안 Paper Wiki 검은 창을 닫지 마세요. {{ "지금 해도 됩니다." if not st.due else "" }}</p>
     <div id="claude-state"></div>
   </div>
   {% endif %}

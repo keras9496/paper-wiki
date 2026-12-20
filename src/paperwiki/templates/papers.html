@@ -103,7 +103,7 @@
   <p>{% if scope_id != "none" %}<a class="link" href="/papers?kind=read&amp;into={{ scope_id }}">읽은 논문</a> 목록에서 논문을 골라 이 컬렉션에 넣거나, 새 논문을 올릴 때 컬렉션을 고르세요.{% endif %}</p>
   {% else %}
   <h3>{{ "아직 등록한 논문이 없습니다" if totals.all == 0 else "해당하는 문헌이 없습니다" }}</h3>
-  <p>새 논문 화면에 PDF를 끌어다 놓으면 Claude Code가 뒤에서 읽고, 그 논문과 그 논문이 인용한 문헌이 검토를 거쳐 여기에 쌓입니다.</p>
+  <p>새 논문 화면에 PDF를 끌어다 놓으면 {{ engine_name }}가 뒤에서 읽고, 그 논문과 그 논문이 인용한 문헌이 검토를 거쳐 여기에 쌓입니다.</p>
   <a class="btn btn-primary" href="/inbox">논문 넣는 방법 보기</a>
   {% endif %}
 </div>

@@ -17,12 +17,12 @@
 이미 출판된 논문이 실제로 인용한 내용만 정리합니다. 주장마다 **원문 인용 문장과 위치**를 함께 기록하고, **내가 확인한 뒤에 등록**하므로 환각이나 잘못 정리될 위험이 낮습니다.
 논문 한 편을 넣으면 그 논문이 인용한 문헌 수십 편이 키워드별로 정리되어, 나만의 학술 위키가 빠르게 쌓입니다.
 
-Claude Code 스킬로 만들어, Claude 구독 요금제를 쓰는 분이라면 API 키나 추가 비용 없이 쓸 수 있습니다.
+**Claude Code** 또는 **Codex**가 논문을 읽습니다. Claude나 ChatGPT 구독 요금제를 쓰는 분이라면 API 키나 추가 비용 없이 쓸 수 있습니다.
 위키를 구글 드라이브에 두면 집과 연구실 어느 컴퓨터에서든 이어서 쓸 수 있습니다.
 
 > 누구나 자유롭게 이용할 수 있지만 **상업적 이용은 할 수 없습니다** — [PolyForm Noncommercial 1.0.0](LICENSE), 자세한 내용은 [라이선스](#라이선스).
 
-논문 PDF를 웹 화면에 끌어다 놓으면 **Claude Code**가 뒤에서 읽고, 그 논문이 **다른 문헌을 인용하며 한 주장**과 **그 주장에 인용된 문헌**을
+논문 PDF를 웹 화면에 끌어다 놓으면 **Claude Code**(또는 [Codex](#codex로-쓰기))가 뒤에서 읽고, 그 논문이 **다른 문헌을 인용하며 한 주장**과 **그 주장에 인용된 문헌**을
 뽑아 **키워드(온톨로지)** 별로 정리합니다. 직접 검토해 승인한 것만 개인 위키에 쌓입니다.
 
 분석하는 것은 논문 자신의 결과가 아니라 **그 논문의 인용 문장**입니다. 논문 한 편을 넣으면 그 논문이 '읽은 논문'으로 등록되고,
@@ -75,6 +75,7 @@ Claude Code 스킬로 만들어, Claude 구독 요금제를 쓰는 분이라면 
 |---|---|
 | Python 3.10 이상 | 프로그램 실행 |
 | [Claude Code](https://claude.com/claude-code) | 논문 읽기 · 학습 자료 만들기 · 위키 정리(웹 화면이 뒤에서 실행), 선행연구 작성(대화). 평소 쓰는 Claude Code 그대로이며 따로 입력할 키가 없습니다. **로그인되어 있어야 합니다** — 안 되어 있으면 웹 화면이 로그인 창을 열어 줍니다. 위키를 보기만 하는 컴퓨터에는 없어도 됩니다. |
+| 또는 [Codex](https://developers.openai.com/codex/cli) | Claude Code 대신 쓸 수 있습니다. ChatGPT 요금제로 동작하고, 둘 중 하나만 있으면 됩니다 → [Codex로 쓰기](#codex로-쓰기) |
 | [구글 드라이브 데스크톱](https://www.google.com/drive/download/) | 위키를 구글 드라이브에 두고 여러 컴퓨터에서 이어 쓸 때. 쓰려는 구글 계정으로 로그인해 둡니다. 없으면 설정 화면이 설치를 안내합니다. 이 컴퓨터에만 저장할 거라면 필요 없습니다. |
 | [Zotero](https://www.zotero.org/download/) 10 이상 (권장) | 읽은 논문을 Zotero 항목과 연결하고, 없는 논문을 Zotero에 넣습니다. 7~9는 연결(읽기)만 됩니다. 없어도 PDF만으로 위키를 만들 수 있습니다. |
 
@@ -84,7 +85,7 @@ Claude Code 스킬로 만들어, Claude 구독 요금제를 쓰는 분이라면 
 
 ### 방법 1 — Claude Code에게 맡기기
 
-Claude Code를 열고 이렇게 말합니다.
+Claude Code를 열고 이렇게 말합니다. (Codex를 쓴다면 Codex에 같은 말을 하고 "Codex로 쓸게"라고 덧붙입니다.)
 
 ```
 https://github.com/keras9496/paper-wiki 를 설치하고 위키를 세팅해줘
@@ -121,7 +122,8 @@ Claude Code가 저장소를 내려받아 설치하고, 위키를 어디에 둘�
    ```
    paperwiki setup --vault "<고른 폴더의 전체 경로>" --skill
    ```
-5. **점검** — `위키 폴더` 줄이 `정상`, `Claude 스킬` 줄이 `설치됨`이면 설치가 끝난 것입니다. `Zotero 연결` 이 `연결 안 됨`이어도 위키는 쓸 수 있습니다.
+   **Codex가 설치하고 있거나 사용자가 Codex로 쓰겠다고 하면** 끝에 `--engine codex` 를 붙입니다. 논문을 Codex가 읽고, 스킬도 Codex에 설치됩니다.
+5. **점검** — `위키 폴더` 줄이 `정상`, `Claude 스킬`(Codex로 쓰면 `Codex 스킬`) 줄이 `설치됨`이면 설치가 끝난 것입니다. `Zotero 연결` 이 `연결 안 됨`이어도 위키는 쓸 수 있습니다.
    `Claude Code` 줄이 `로그인 필요`이면 사용자에게 로그인을 부탁합니다 (6번의 웹 화면에도 [로그인 창 열기]가 나옵니다). 로그인은 사용자가 직접 합니다.
    ```
    paperwiki doctor
@@ -157,7 +159,7 @@ Claude Code가 저장소를 내려받아 설치하고, 위키를 어디에 둘�
 | 단계 | 할 일 |
 |---|---|
 | 1. 저장 위치 | 구글 드라이브 데스크톱에 로그인된 **구글 계정 가운데 사용할 계정**을 고릅니다 (또는 이 컴퓨터에만 저장). 같은 계정으로 다른 컴퓨터에서 이미 만든 위키가 있으면 `기존 위키`로 나타나고 [이 위키 불러오기]로 연결합니다. |
-| 2. Claude Code | 로그인 상태를 확인하고(안 되어 있으면 [로그인 창 열기]), [스킬 설치]를 누릅니다. 스킬 파일과 논문 읽기 · 위키 정리 에이전트 파일이 사용자 폴더의 `.claude` 안에 설치됩니다. |
+| 2. 논문을 읽을 프로그램 | **Claude Code**(기본) 또는 **Codex**를 고르고, 로그인 상태를 확인하고(안 되어 있으면 [로그인 창 열기]), [스킬 설치]를 누릅니다. Claude Code는 스킬과 논문 읽기 · 위키 정리 에이전트 파일이 사용자 폴더의 `.claude` 안에, Codex는 스킬 파일이 `.codex` 안에 설치됩니다. |
 | 3. Zotero | Zotero 앱의 `설정 → 고급 → "이 컴퓨터의 다른 애플리케이션이 Zotero와 통신하도록 허용"` 을 켜고 [연결 테스트]. 이어서 터미널에서 `paperwiki zotero connect` 를 실행하고 Zotero에 뜨는 확인 창에서 **항상 허용**을 누릅니다 (논문을 Zotero에 넣기 위한 허용, 컴퓨터마다 한 번). |
 
 ## 사용 방법
@@ -194,6 +196,23 @@ Claude Code가 저장소를 내려받아 설치하고, 위키를 어디에 둘�
 > 웹 화면이 뒤에서 실행하는 Claude Code는 **명령 실행 · 웹 접근 없이 파일 읽기·쓰기 도구만** 가지며, 이 컴퓨터의 작업 폴더 안의 파일만 읽고 씁니다 (`--restricted`).
 > 읽기 에이전트는 **Claude Sonnet**으로 읽습니다. 다른 모델로 읽히려면 `paperwiki reader-model opus` 처럼 바꿉니다.
 > Claude Code 대화에서 처음 쓸 때는 이 스킬을 쓰고 `paperwiki` 명령을 실행해도 되는지 묻습니다. "다시 묻지 않음"을 고르면 다음부터는 묻지 않습니다.
+
+### Codex로 쓰기
+
+Claude Code 대신 **Codex**로 논문을 읽을 수 있습니다. 논문 넣기 · 학습하며 정리 · 채점 · 번역 · 위키 정리가 모두 됩니다. 위키와 검토 방식은 같고, 언제든 되돌릴 수 있습니다.
+
+1. Codex를 설치하고 ChatGPT 계정으로 로그인합니다 (데스크톱 앱 · CLI · VS Code 확장 어느 것이든 찾아 씁니다).
+2. 웹의 **설정 → 논문을 읽을 프로그램**에서 **Codex**를 고릅니다. 명령으로는 `paperwiki engine codex`. 컴퓨터마다 따로 정합니다.
+3. 같은 자리에서 [스킬 설치]를 누르면, Codex 대화에서도 "paper wiki 열어줘", "이 문장에 인용할 문헌을 paper wiki에서 찾아줘"를 쓸 수 있습니다.
+
+모델은 Codex에서 쓰는 모델을 그대로 씁니다. 다른 모델로 읽히려면 설정에 모델 이름을 적습니다.
+
+**Claude Code와 다른 점**
+
+- Codex에는 PDF 파일 대신 **PDF에서 뽑은 글**을 줍니다. 본문 · 참고문헌 · 표와 그림의 설명은 읽지만 **그림 속 내용은 보지 못합니다.** 글이 없는 쪽(스캔본)은 그림으로 바꿔 읽힙니다 (40쪽까지).
+- 논문을 몇 쪽씩 나눠 읽습니다. 중간에 멈춰도 [다시 시도]를 누르면 읽은 데까지는 다시 읽지 않습니다.
+- 뽑힌 인용문이 PDF의 글에 그대로 있는지 프로그램이 대조하고, 찾지 못한 것은 검토안의 "확인할 점"에 적습니다.
+- 대화에서 논문을 넣거나 위키를 정리하는 것은 Claude Code에서만 됩니다. Codex로는 웹에서 합니다.
 
 ### 학습하며 정리
 
@@ -411,10 +430,11 @@ paperwiki zotero config --pdf none            PDF를 Zotero 항목에 링크하�
 
 ## 안전하게 관리되는 것들
 
-- **AI용 API 키를 쓰지 않습니다.** 논문을 읽는 것은 사용자가 로그인해 둔 Claude Code이고, 이 프로그램은 Claude Code의 로그인 정보를 다루지 않습니다. 사용량은 각자의 Claude Code 요금제에서 쓰입니다.
+- **AI용 API 키를 쓰지 않습니다.** 논문을 읽는 것은 사용자가 로그인해 둔 Claude Code이고, 이 프로그램은 Claude Code의 로그인 정보를 다루지 않습니다. 사용량은 각자의 Claude Code 요금제에서 쓰입니다. Codex를 골랐을 때도 같습니다 (ChatGPT 요금제. Codex에 API 키로 로그인해 두었다면 API 요금으로 청구되며, 설정 화면이 알려 줍니다).
 - **검토 없이 등록하지 않습니다.** 논문을 읽은 결과는 먼저 "검토 대기"로만 저장되고, 웹의 검토 화면이나 학습 화면에서 [승인] · [위키에 등록]을 눌러야 저장됩니다. 스킬도 사용자가 검토안을 보고 등록하라고 한 뒤에만 등록하도록 되어 있습니다.
 - **웹 화면이 뒤에서 실행하는 Claude Code는 손이 묶여 있습니다.** `--restricted` 로 실행해 명령 실행 도구와 웹 접근이 없고, 쓸 수 있는 도구는 파일 읽기·쓰기뿐이며,
   이 컴퓨터의 작업 폴더(설정 폴더 안) 밖의 파일은 읽지도 쓰지도 못합니다. 사용자의 Claude Code 설정 · 훅도 읽지 않습니다. 에이전트가 쓴 파일은 프로그램이 형식을 검사한 뒤에만 검토안 · 학습 자료가 됩니다.
+- **Codex도 마찬가지입니다.** 명령 실행 도구와 웹 검색을 끄고 읽기 전용으로 실행하며, 사용자의 Codex 설정(MCP 서버 · 훅)을 읽지 않고 대화 기록도 남기지 않습니다. 논문의 글은 사용자의 Codex 계정으로 OpenAI에 보내집니다.
 - **로그인은 사용자가 직접 합니다.** 프로그램은 Claude Code가 알려 주는 로그인 여부만 보고, [로그인 창 열기]는 Claude Code의 로그인 명령을 새 창에서 실행할 뿐입니다.
 - **검토 없이 합치지 않습니다.** 위키 정리의 에이전트는 읽기·쓰기 도구만 가진 채 제안 파일 하나를 쓸 뿐이고, 주장이 실제로 합쳐지는 것은 사용자가 고른 제안뿐입니다. 합친 것은 기록되어 되돌릴 수 있습니다.
 - **논문 본문은 분석 대상일 뿐입니다.** PDF 안에 AI에게 내리는 지시처럼 보이는 문장이 있어도 따르지 않고, 있었다는 사실을 검토안의 "확인할 점"에 적습니다.
@@ -478,9 +498,10 @@ paperwiki tidy                    논문 폴더 정리 (이름 맞추기, 옮겨
 paperwiki fix @<인용 키> --title … --authors "Kim, Jisoo; Lee, Sang" --year … --venue … --doi …
 paperwiki naming ["<규칙>"]        PDF 이름 규칙 보기 · 바꾸기
 paperwiki reader-model [모델]      논문 읽기 에이전트의 모델 보기 · 바꾸기 (기본 sonnet. opus · haiku · inherit · 모델 ID)
+paperwiki engine [claude|codex] [--model <이름>]   웹에서 논문을 읽을 프로그램 보기 · 바꾸기 (기본 claude. --model 은 Codex 로 읽을 때의 모델)
 paperwiki doctor                  설정·연결 상태 점검
-paperwiki setup [--list] [--vault "<폴더>"] [--skill]   위키 저장 위치 보기 · 정하기 (--skill: 스킬도 함께 설치)
-paperwiki claude-install / rebuild
+paperwiki setup [--list] [--vault "<폴더>"] [--skill] [--engine codex]   위키 저장 위치 보기 · 정하기 (--skill: 스킬도 함께 설치)
+paperwiki claude-install / codex-install / rebuild
 ```
 
 ## 문제 해결
@@ -489,7 +510,9 @@ paperwiki claude-install / rebuild
 |---|---|
 | 웹에서 "Claude Code 로그인이 필요합니다" | [로그인 창 열기] → 열린 창 · 브라우저에서 Claude 계정으로 로그인. 창이 안 열리면 터미널에서 `claude auth login` (또는 Claude Code를 열고 `/login`) |
 | 웹에서 "Claude Code를 찾지 못했습니다" | 이 컴퓨터에 Claude Code를 설치하고 로그인한 뒤 [다시 확인]. 위키를 보기만 할 때는 없어도 됩니다 |
-| 정리가 "사용 한도에 걸렸습니다"로 멈췄다 | Claude 요금제의 사용 한도입니다. 한도가 풀린 뒤 [다시 시도] — 끝난 부분(인용 정리 · 학습 자료)은 다시 하지 않습니다 |
+| 웹에서 "Codex를 찾지 못했습니다" · "Codex 로그인이 필요합니다" | Codex를 설치하고 로그인합니다([로그인 창 열기] 또는 터미널에서 `codex login`). Claude Code로 읽으려면 설정에서 바꿉니다 |
+| "Codex가 이 모델을 쓸 수 없다고 합니다" | 설정의 Codex 모델 칸을 비우거나 다른 이름을 적고, Codex를 최신 판으로 올립니다 |
+| 정리가 "사용 한도에 걸렸습니다"로 멈췄다 | Claude · ChatGPT 요금제의 사용 한도입니다. 한도가 풀린 뒤 [다시 시도] — 끝난 부분(인용 정리 · 학습 자료)은 다시 하지 않습니다 |
 | 정리가 "Paper Wiki 가 꺼지면서 멈췄습니다" | 정리하는 동안 검은 창이 닫혔습니다. 다시 열고(`paperwiki open inbox`) [다시 시도] |
 | 웹에서 정리가 계속 실패한다 | 오류 문구를 확인하고, Claude Code 대화에서 "논문 폴더에 넣은 새 논문을 위키에 정리해줘"로 이어서 할 수 있습니다 |
 | "이 논문은 아직 정리하고 있습니다"라며 등록이 안 된다 | 학습 자료를 아직 만드는 중입니다. 새 논문 화면에서 끝날 때까지 기다린 뒤 등록합니다 |
@@ -527,7 +550,8 @@ paperwiki claude-install / rebuild
 
 코드 구성: `store.py`(데이터) · `library.py`(논문 폴더: 새 PDF, 들여오기, 이름 규칙) · `extract.py`(분석 규칙, 작업 지시문, 제안 형식 검사) ·
 `wiki.py`(검토안·승인·키워드 조작·컬렉션·다음에 읽을 문헌·검색) · `topicmap.py`(주제 지도의 데이터와 배치) · `dream.py`(위키 정리: 합치기 제안·검토·반영·되돌리기) · `render.py`(마크다운 생성) ·
-`integration.py`(Claude Code 스킬·읽기 에이전트·정리 에이전트) · `runner.py`(웹이 뒤에서 Claude Code 실행: 로그인 확인·작업·재시도) ·
+`integration.py`(Claude Code 스킬·읽기 에이전트·정리 에이전트) · `runner.py`(웹이 뒤에서 Claude Code · Codex 실행: 로그인 확인·작업·재시도) ·
+`codex.py`(Codex 찾기·로그인·실행 명령) · `textread.py`(Codex 에 줄 논문의 글과 지시문, 답의 형식, 나눠 받은 답 맞추기) ·
 `study.py`(학습하며 정리: 파트·퀴즈·번역·답·채점, 인용 문장을 파트에 잇기) ·
 `zotero.py` · `gdrive.py`(구글 드라이브 데스크톱 탐지) · `server.py`(웹 화면) · `cli.py`(명령)
 
@@ -549,6 +573,8 @@ Required Notice: Copyright (c) 2026 keras9496 (https://github.com/keras9496/pape
 
 **Paper Wiki records the sentences in which the papers you read cite other work, together with the cited references, so you can reuse them when you write.**
 The local web page is where you work: drag a PDF onto it and your own Claude Code runs in the background (restricted to reading and writing files in a work folder, no shell or web access) to extract each citing claim, the references it cites, the quote and page, and keywords. Nothing is saved until you review and approve it. **Study mode** splits the paper into its own sections; you read each one in the original PDF, a Korean translation, or side by side, answer two or three recall questions (self-checked or graded by Claude), and confirm the citing claims found in that section before filing them. In Claude Code chat you only open the web page ("paper wiki 열어줘") and ask for references to cite while writing. The wiki is a plain folder (Markdown + PDFs) that can live in Google Drive, links read papers to Zotero, and comes with browsing, search and a topic map. No API key is needed; if Claude Code is not signed in, the page opens a sign-in window. The interface and documentation are currently in Korean.
+
+**Codex works too.** Pick *Codex* under Settings → "논문을 읽을 프로그램" (or run `paperwiki engine codex`) to have your own Codex login read the papers instead of Claude Code. It works from the PDF's extracted text, with shell and web access turned off; pages without text are sent as images, and figures are not read.
 
 **Install with Claude Code**: tell it `Install https://github.com/keras9496/paper-wiki and set up the wiki`. The steps it follows are listed under [설치](#설치): clone, run `install.ps1 -NoLaunch` (Windows) or `sh install.sh`, show the storage options with `paperwiki setup --list` and ask you where the wiki should live, then `paperwiki setup --vault "<folder>" --skill`, `paperwiki doctor`, and `paperwiki open inbox` to open the web page.
 

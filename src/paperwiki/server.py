@@ -1,6 +1,6 @@
 """로컬 웹 화면 (127.0.0.1 에서만 열린다). Paper Wiki 의 작업 공간이다.
 
-- 논문 넣기: PDF 를 화면에 끌어다 놓으면 논문 폴더(구글 드라이브)에 저장하고, 이 컴퓨터의 Claude Code 를 뒤에서
+- 논문 넣기: PDF 를 화면에 끌어다 놓으면 논문 폴더(구글 드라이브)에 저장하고, 이 컴퓨터의 Claude Code 또는 Codex 를 뒤에서
   실행해 읽힌 뒤(runner.py) 검토안을 만든다. 검토하고 승인한 것만 위키에 들어간다.
 - 학습하며 정리: 파트마다 원문 · 번역을 읽고 퀴즈를 풀며, 그 파트에서 뽑힌 인용 문장을 확인한다 (study.py).
 - 위키 보기: 키워드 → 주장 → 인용된 문헌 → 그 문헌이 인용된 다른 주장, 검색, 주제 지도, 문헌 목록.
@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import __version__, config, dream, gdrive, integration, library, render, runner, study, topicmap, wiki
+from . import __version__, codex, config, dream, gdrive, integration, library, render, runner, study, topicmap, wiki
 from .library import LibraryError
 from .runner import RunnerError
 from .study import StudyError
@@ -168,8 +168,14 @@ def page(request: Request, name: str, active: str, **ctx):
     state, vault = vault_state()
     pending_n = len(vault.pending_all()) if vault else 0
     return templates.TemplateResponse(
-        request, name, {"active": active, "vault_state": state, "pending_n": pending_n, "dream_n": _dream_waiting(vault), "stale": is_stale(), **ctx}
+        request, name, {"active": active, "vault_state": state, "pending_n": pending_n, "dream_n": _dream_waiting(vault), "stale": is_stale(), **_engine_names(), **ctx}
     )
+
+
+def _engine_names() -> dict:
+    """논문을 읽을 프로그램의 이름: 화면의 안내 글이 고른 프로그램을 따라가게 한다."""
+    name = runner.engine()
+    return {"engine": name, "engine_name": runner.engine_name(name), "ai_name": "Codex" if name == "codex" else "Claude"}
 
 
 def _dream_waiting(vault: Vault | None) -> int:
@@ -307,7 +313,7 @@ def home(request: Request, project: str = ""):
         storage=config.storage_info(str(vault.root)),
         vault_path=str(vault.root),
         pdf_dir=str(vault.pdf_dir),
-        skill=integration.status(str(vault.root)),
+        skill=integration.engine_skill(str(vault.root)),
         **_scope_ctx(vault, scope),
     )
 
@@ -326,7 +332,7 @@ def inbox_page(request: Request):
         new=[_new_pdf_view(f) for f in library.list_new(vault)],
         queue=[{**_pending_row(d), "study": d["id"] in studies} for d in vault.pending_all()],
         pdf_dir=str(vault.pdf_dir),
-        skill=integration.status(str(vault.root)),
+        skill=integration.engine_skill(str(vault.root)),
         langs=study.LANGS,
         projects=list(vault.projects().values()),
     )
@@ -365,7 +371,7 @@ def dream_page(request: Request):
         return RedirectResponse("/settings", status_code=302)
     vault = need_vault()
     snap = dream.snapshot(vault)
-    return page(request, "dream.html", "dream", st=snap["status"], review=snap["review"], history=snap["history"], apart=snap["apart"], skill=integration.status(str(vault.root)))
+    return page(request, "dream.html", "dream", st=snap["status"], review=snap["review"], history=snap["history"], apart=snap["apart"], skill=integration.engine_skill(str(vault.root)))
 
 
 @app.get("/review/{key}")
@@ -646,6 +652,8 @@ def api_settings(rescan: int = 0):
         "zotero_local_help": LOCAL_HELP,
         "claude": integration.status(cfg.get("vault_path", "")) if state == "ok" else None,
         "claude_code_installed": integration.claude_code_installed(),
+        "codex": integration.codex_status(cfg.get("vault_path", "")) if state == "ok" else None,
+        "engine": {"chosen": runner.engine(), "codex_model": cfg.get("codex_model") or "", "codex_default": codex.user_setting("model")},
         "pdf_dir": str(vault.pdf_dir) if vault else "",
         "pdf_name": {"pattern": library.name_pattern(vault), "example": library.pdf_filename(_NAME_SAMPLE, library.name_pattern(vault))} if vault else None,
     }
@@ -752,6 +760,12 @@ def api_claude_install():
     vault = need_vault()
     path = integration.install(str(vault.root))
     return {"ok": True, "path": str(path)}
+
+
+@app.post("/api/codex/install")
+def api_codex_install():
+    vault = need_vault()
+    return {"ok": True, "path": str(integration.install_codex(str(vault.root)))}
 
 
 @app.post("/api/rebuild")
@@ -899,18 +913,31 @@ async def api_upload(request: Request, name: str = ""):
     }
 
 
-@app.get("/api/claude")
-def api_claude(refresh: int = 0):
-    """이 컴퓨터의 Claude Code: 설치되어 있는지, 로그인되어 있는지 (논문을 읽는 일은 Claude Code 가 한다)."""
-    status = runner.auth_status(refresh=bool(refresh))
-    return {**status, "login_command": runner.login_command(), "install_url": runner.INSTALL_URL}
+@app.get("/api/engine")
+@app.get("/api/claude")  # 0.9.0 까지 쓰던 주소 (열려 있던 화면이 아직 부를 수 있다)
+def api_engine(refresh: int = 0):
+    """논문을 읽을 프로그램(Claude Code 또는 Codex): 설치되어 있는지, 로그인되어 있는지."""
+    return runner.engine_status(refresh=bool(refresh))
 
 
+@app.post("/api/engine")
+def api_engine_set(body: dict = Body(...)):
+    """논문을 읽을 프로그램과 Codex 모델을 정한다. 이미 돌고 있는 작업은 시작할 때의 프로그램으로 끝낸다."""
+    if "codex_model" in body:
+        try:
+            config.update(codex_model=codex.normalize_model(str(body.get("codex_model") or "")))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+    if "engine" in body:
+        runner.set_engine(str(body.get("engine") or ""))
+    return {**runner.engine_status(refresh=True), **_engine_names()}
+
+
+@app.post("/api/engine/login")
 @app.post("/api/claude/login")
-def api_claude_login():
+def api_engine_login():
     """로그인 창(터미널)을 연다. 로그인은 그 창과 브라우저에서 사용자가 직접 한다."""
-    opened = runner.open_login()
-    return {"ok": opened, "command": runner.login_command()}
+    return runner.start_login()
 
 
 @app.get("/api/jobs")

@@ -10,7 +10,7 @@
   {% else %}
   <div class="eyebrow">개인 문헌 위키</div>
   <h1>어떤 주장에 어떤 문헌을 인용하는지가 쌓입니다</h1>
-  <p class="lead">논문 PDF를 끌어다 놓으면 Claude Code가 뒤에서 읽고, 그 논문이 다른 문헌을 인용하며 한 주장이 검토를 거쳐 키워드별로 정리됩니다. 여기서는 키워드에서 주장으로, 주장에서 인용된 문헌으로 따라가며 읽습니다.</p>
+  <p class="lead">논문 PDF를 끌어다 놓으면 {{ engine_name }}가 뒤에서 읽고, 그 논문이 다른 문헌을 인용하며 한 주장이 검토를 거쳐 키워드별로 정리됩니다. 여기서는 키워드에서 주장으로, 주장에서 인용된 문헌으로 따라가며 읽습니다.</p>
   {% endif %}
   {{ scope_bar("/", projects, unfiled, scope_id, add=true) }}
   <div class="actions">
@@ -60,7 +60,7 @@
 
     {% if split %}
     <div class="section-head"><h2>같은 문헌일 수 있는 것</h2><span class="more">{{ split | length }}쌍</span></div>
-    <p class="hint" style="margin: -6px 0 12px; max-width: 70ch">표기가 달라 두 문서로 갈려 있을 수 있는 문헌입니다. 같은 문헌이면 합쳐야 “여러 논문이 인용한 문헌”으로 잡힙니다. Claude Code에 “갈린 문헌 정리해줘”라고 하면 한 쌍씩 확인해 합칩니다.</p>
+    <p class="hint" style="margin: -6px 0 12px; max-width: 70ch">표기가 달라 두 문서로 갈려 있을 수 있는 문헌입니다. 같은 문헌이면 합쳐야 “여러 논문이 인용한 문헌”으로 잡힙니다. {{ engine_name }}에 “갈린 문헌 정리해줘”라고 하면 한 쌍씩 확인해 합칩니다.</p>
     <div class="card flush rows" style="margin-bottom: 40px">
       {% for d in split[:6] %}
       <div class="row">
@@ -106,7 +106,7 @@
     {% else %}
     <div class="card empty">
       <h3>아직 위키가 비어 있습니다</h3>
-      <p>새 논문 화면에 논문 PDF를 끌어다 놓아 보세요. Claude Code가 뒤에서 읽고,<br>그 논문이 문헌을 인용하며 한 주장과 인용된 문헌이 제안되면, 검토해서 위키에 쌓습니다.</p>
+      <p>새 논문 화면에 논문 PDF를 끌어다 놓아 보세요. {{ engine_name }}가 뒤에서 읽고,<br>그 논문이 문헌을 인용하며 한 주장과 인용된 문헌이 제안되면, 검토해서 위키에 쌓습니다.</p>
       <a class="btn btn-primary" href="/inbox">논문 넣기</a>
     </div>
     {% endif %}
@@ -152,10 +152,10 @@
     </div>
     {% endif %}
     <div class="card">
-      <div class="label">글을 쓸 때는 Claude Code에서</div>
-      <p style="margin-top: 8px">원고를 쓰는 폴더에서 Claude Code를 열고 이렇게 요청하면, 위키에서 비슷한 주장을 찾아 그 주장에 인용된 문헌을 인용합니다.</p>
-      {{ ask_claude("paper wiki의 '" ~ scope_name ~ "' 컬렉션에서 이 문장에 인용할 문헌을 찾아 넣어줘" if scope_id and scope_id != "none" else "이 문장에 인용할 문헌을 paper wiki에서 찾아 넣어줘") }}
-      {% if not (skill.installed and skill.current) %}<p class="hint" style="margin-top: 12px">이 컴퓨터의 Claude Code 스킬이 없거나 예전 것입니다. <a class="link" href="/settings">설정에서 설치</a></p>{% endif %}
+      <div class="label">글을 쓸 때는 {{ engine_name }}에서</div>
+      <p style="margin-top: 8px">원고를 쓰는 폴더에서 {{ engine_name }}를 열고 이렇게 요청하면, 위키에서 비슷한 주장을 찾아 그 주장에 인용된 문헌을 인용합니다.</p>
+      {{ ask_claude("paper wiki의 '" ~ scope_name ~ "' 컬렉션에서 이 문장에 인용할 문헌을 찾아 넣어줘" if scope_id and scope_id != "none" else "이 문장에 인용할 문헌을 paper wiki에서 찾아 넣어줘", engine_name) }}
+      {% if not (skill.installed and skill.current) %}<p class="hint" style="margin-top: 12px">이 컴퓨터의 {{ engine_name }} 스킬이 없거나 예전 것입니다. <a class="link" href="/settings">설정에서 설치</a></p>{% endif %}
     </div>
     {% if not scope_id %}
     <div class="card">
