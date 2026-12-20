@@ -20,8 +20,8 @@
   <div class="map-filters" aria-label="필터">
     {% if projects %}
     <div class="map-filter">
-      <span class="map-filter-name">프로젝트</span>
-      <select class="input input-sm" id="f-project" aria-label="프로젝트">
+      <span class="map-filter-name">컬렉션</span>
+      <select class="input input-sm" id="f-project" aria-label="컬렉션">
         <option value=""{% if not scope_id %} selected{% endif %}>위키 전체</option>
         {% for p in projects %}<option value="{{ p.id }}"{% if scope_id == p.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
         {% if unfiled %}<option value="none"{% if scope_id == "none" %} selected{% endif %}>미분류</option>{% endif %}

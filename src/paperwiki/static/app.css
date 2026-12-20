@@ -932,7 +932,7 @@ button.ev-statement:hover { color: var(--accent); }
   .study-both .study-text { max-height: none; }
 }
 
-/* ── 프로젝트 · 다음에 읽을 문헌 ── */
+/* ── 컬렉션 · 다음에 읽을 문헌 ── */
 .project-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 22px; }
 .project-bar .cite-label { align-self: center; }
 .project-bar + .actions { margin-top: 14px; }

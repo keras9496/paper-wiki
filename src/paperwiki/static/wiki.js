@@ -76,7 +76,8 @@
         location.href = `/wiki/k/${res.id}`;
       });
     });
-    $("#kw-delete").addEventListener("click", (e) => {
+    const kwDelete = $("#kw-delete"); // 컬렉션으로 좁혀 보는 중에는 편집 단추가 없다
+    if (kwDelete) kwDelete.addEventListener("click", (e) => {
       if (!confirm(`'${kp.dataset.name}' 키워드를 삭제할까요?`)) return;
       busy(e.currentTarget, async () => {
         await api("DELETE", `/api/keywords/${id}`);
@@ -117,7 +118,7 @@
         });
       });
 
-    // 프로젝트: 읽은 논문이 드는 프로젝트를 고른다 (여기서 새로 만들 수도 있다)
+    // 컬렉션: 읽은 논문이 드는 컬렉션을 고른다 (여기서 새로 만들 수도 있다)
     const projOpen = $("#projects-open");
     if (projOpen) {
       const list = $("#projects-list");

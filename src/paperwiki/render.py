@@ -155,26 +155,26 @@ def is_read(paper: dict) -> bool:
     return paper.get("kind", "read") != "cited"
 
 
-UNFILED = "none"  # 프로젝트 자리에 쓰는 값: 어느 프로젝트에도 들지 않은 읽은 논문
+UNFILED = "none"  # 컬렉션 자리에 쓰는 값: 어느 컬렉션에도 들지 않은 읽은 논문
 
 
 def project_ids(paper: dict, known=None) -> list[str]:
-    """이 논문이 든 프로젝트 id 들. known 을 주면 지금 있는 프로젝트만 남긴다 (지워진 프로젝트의 흔적은 무시한다)."""
+    """이 논문이 든 컬렉션 id 들. known 을 주면 지금 있는 컬렉션만 남긴다 (지워진 컬렉션의 흔적은 무시한다)."""
     ids = paper.get("projects") if isinstance(paper.get("projects"), list) else []
     return [i for i in dict.fromkeys(ids) if isinstance(i, str) and (known is None or i in known)]
 
 
 def in_scope(paper: dict) -> bool:
-    """scope_papers 가 추린 묶음에서: 그 프로젝트에 든 읽은 논문인가 (프로젝트 밖의 읽은 논문이 인용 문헌으로 따라온 것이 아닌가)."""
+    """scope_papers 가 추린 묶음에서: 그 컬렉션에 든 읽은 논문인가 (컬렉션 밖의 읽은 논문이 인용 문헌으로 따라온 것이 아닌가)."""
     return is_read(paper) and not paper.get("outside")
 
 
 def scope_papers(papers: dict[str, dict], project: str | None, known=None) -> dict[str, dict]:
-    """한 프로젝트로 좁힌 문헌 묶음: 그 프로젝트의 읽은 논문 + 그 논문들이 인용한 문헌.
+    """한 컬렉션으로 좁힌 문헌 묶음: 그 컬렉션의 읽은 논문 + 그 논문들이 인용한 문헌.
 
-    프로젝트는 읽은 논문에만 붙는다. 인용 문헌 · 주장 · 주제는 '그 프로젝트의 논문이 인용한 것'으로 따라온다.
-    프로젝트 밖의 읽은 논문이 인용 문헌으로 따라올 때는 그 논문 자신의 주장을 뺀 사본으로 넣는다 (outside 표시) —
-    그대로 넣으면 프로젝트 밖의 주장이 집계에 섞인다. project 가 없으면 위키 전체를 그대로 돌려준다.
+    컬렉션은 읽은 논문에만 붙는다. 인용 문헌 · 주장 · 주제는 '그 컬렉션의 논문이 인용한 것'으로 따라온다.
+    컬렉션 밖의 읽은 논문이 인용 문헌으로 따라올 때는 그 논문 자신의 주장을 뺀 사본으로 넣는다 (outside 표시) —
+    그대로 넣으면 컬렉션 밖의 주장이 집계에 섞인다. project 가 없으면 위키 전체를 그대로 돌려준다.
     """
     if not project:
         return papers
@@ -464,7 +464,7 @@ def render_paper(paper: dict, onto: Ontology, lang: str, papers: dict | None = N
         f"cited_by: {mine['sources']}",
         f"cited_claims: {mine['claims']}",
         f"cited_directions: {mine['keywords']}",
-        *([f"projects: {_yaml(in_projects)}"] if in_projects else []),  # 프로젝트에 든 논문에만 적는다 (모든 문서를 다시 쓰지 않도록)
+        *([f"projects: {_yaml(in_projects)}"] if in_projects else []),  # 컬렉션에 든 논문에만 적는다 (모든 문서를 다시 쓰지 않도록)
         f"aliases: {_yaml([short])}",
         f"tags: {_yaml(['paperwiki/paper', 'paperwiki/read' if read else 'paperwiki/cited'])}",
         "---",
@@ -649,7 +649,7 @@ Claude Code 에 `paper-wiki` 스킬이 설치되어 있으면 그 스킬을 쓰�
 - `index.md` — 전체 목차 (키워드 온톨로지, 여러 논문이 인용한 문헌, 최근 읽은 논문)
 - `keywords/<키워드>.md` — 키워드 한 개당 한 문서. 그 키워드의 주장과, 주장마다 인용된 문헌·그 주장을 한 논문(출처). 별칭은 frontmatter `aliases`.
 - `papers/<citekey>.md` — 문헌 한 편당 한 문서. frontmatter `status` 가 `read` 면 PDF 를 읽어 인용을 정리한 논문, `cited` 면 다른 논문의 참고문헌으로만 위키에 있는 문헌.
-  읽은 논문을 프로젝트로 나눠 두었으면 frontmatter `projects` 에 프로젝트 이름이 있습니다.
+  읽은 논문을 컬렉션으로 나눠 두었으면 frontmatter `projects` 에 컬렉션 이름이 있습니다.
   - "이 문헌을 인용해 할 수 있는 주장": 이 문헌이 어떤 주장·어떤 키워드로 인용되었는지.
   - "이 논문이 문헌을 인용하며 한 주장" (`read` 만): 이 논문의 인용 문장에서 뽑은 주장과 인용 문헌.
 - `pdf/` — 논문 저장소. 새 논문 PDF 를 여기에 넣습니다. 등록된 논문의 PDF 는 정해진 규칙의 이름으로 바뀌어 있습니다.

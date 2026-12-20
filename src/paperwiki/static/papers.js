@@ -1,19 +1,19 @@
-// 문헌 화면: 프로젝트 만들기 · 고치기 · 지우기, 읽은 논문 여러 편을 프로젝트에 넣고 빼기, '다음에 읽을 문헌' 목록에서 빼기.
+// 문헌 화면: 컬렉션 만들기 · 고치기 · 지우기, 읽은 논문 여러 편을 컬렉션에 넣고 빼기, '다음에 읽을 문헌' 목록에서 빼기.
 
 (() => {
   const bar = $("#project-bar");
   if (!bar) return;
-  const scope = bar.dataset.scope; // 지금 보고 있는 프로젝트 id ("" = 전체, "none" = 미분류)
+  const scope = bar.dataset.scope; // 지금 보고 있는 컬렉션 id ("" = 전체, "none" = 미분류)
 
-  // ── 프로젝트 만들기 · 고치기 ──
+  // ── 컬렉션 만들기 · 고치기 ──
   const dlg = $("#project-dialog");
   const nameIn = $("#project-name");
   const descIn = $("#project-desc");
-  let editing = null; // 고치는 프로젝트 id (새로 만들 때는 null)
+  let editing = null; // 고치는 컬렉션 id (새로 만들 때는 null)
 
   function openDialog(project) {
     editing = project ? project.id : null;
-    $("#project-dialog-title").textContent = project ? "프로젝트 이름 · 설명" : "새 프로젝트";
+    $("#project-dialog-title").textContent = project ? "컬렉션 이름 · 설명" : "새 컬렉션";
     nameIn.value = project ? project.name : "";
     descIn.value = project ? project.description || "" : "";
     dlg.showModal();
@@ -23,6 +23,10 @@
     if (e.target.closest("[data-close]")) dlg.close();
   });
   $("#project-new").addEventListener("click", () => openDialog(null));
+  if (location.hash === "#new-collection") {
+    history.replaceState(null, "", location.pathname + location.search); // 새로 고쳐도 창이 다시 뜨지 않게
+    openDialog(null);
+  }
   const editBtn = $("#project-edit");
   if (editBtn)
     editBtn.addEventListener("click", (e) =>
@@ -53,14 +57,14 @@
   const delBtn = $("#project-delete");
   if (delBtn)
     delBtn.addEventListener("click", (e) => {
-      if (!confirm(`'${bar.dataset.scopeName}' 프로젝트를 삭제할까요?\n논문과 주장은 그대로 남고, 논문에서 이 프로젝트 표시만 사라집니다.`)) return;
+      if (!confirm(`'${bar.dataset.scopeName}' 컬렉션을 삭제할까요?\n논문과 주장은 그대로 남고, 논문에서 이 컬렉션 표시만 사라집니다.`)) return;
       busy(e.currentTarget, async () => {
         await api("DELETE", `/api/projects/${encodeURIComponent(scope)}`);
         location.href = "/papers";
       });
     });
 
-  // ── 읽은 논문 여러 편을 프로젝트에 넣고 빼기 ──
+  // ── 읽은 논문 여러 편을 컬렉션에 넣고 빼기 ──
   const picks = () => $$(".pick-one:checked");
   const table = $("#papers-table"); // 줄이 하나도 없으면 표도 없다
   const bulk = table && $("#bulk-bar");

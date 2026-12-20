@@ -473,7 +473,7 @@ def start_paper(vault: Vault, source: str, mode: str = "read", lang: str = "ko",
     """논문 한 편을 정리한다: 읽을 준비 → (읽기 에이전트 [+ 학습 에이전트]) → 검토안 [+ 학습 자료].
 
     mode: read(바로 정리) | study(학습하며 정리). lang: en(영어 원문) | ko(한국어 번역) | both(나란히).
-    projects: 올릴 때 고른 프로젝트 id 들. 검토안에 적혀, 등록되면 논문이 그 프로젝트에 든다.
+    projects: 올릴 때 고른 컬렉션 id 들. 검토안에 적혀, 등록되면 논문이 그 컬렉션에 든다.
     """
     from . import study
 
@@ -615,7 +615,7 @@ def _propose(job: dict, vault: Vault, work: Path) -> dict:
         finally:
             if z is not None:
                 z.close()
-    if job.get("projects"):  # 올릴 때 고른 프로젝트를 검토안에 적는다 (검토 화면에서 이미 바꿨으면 그대로 둔다)
+    if job.get("projects"):  # 올릴 때 고른 컬렉션을 검토안에 적는다 (검토 화면에서 이미 바꿨으면 그대로 둔다)
         with vault.lock:
             draft = vault.pending(job["draft"])
             if draft is not None and "projects" not in draft:

@@ -10,7 +10,7 @@
       .paperwiki/                  ← 원본 데이터 (프로그램이 읽고 쓰는 곳)
         vault.json                   위키 설정(언어, PDF 이름 규칙 등)
         ontology.json                키워드 온톨로지
-        projects.json                프로젝트 목록 (어느 논문이 어느 프로젝트인지는 논문 쪽에 적는다)
+        projects.json                컬렉션 목록 (어느 논문이 어느 컬렉션인지는 논문 쪽에 적는다)
         papers/<citekey>.json        승인된 논문 + 주장
         pending/<검토안 id>.json     검토 대기 중인 제안
 
@@ -564,13 +564,13 @@ class Vault:
         write_json_atomic(self.ontology_path, {"schema": SCHEMA_VERSION, "nodes": onto.nodes})
         self._onto = None
 
-    # ── 프로젝트 ──
+    # ── 컬렉션 ──
     def projects(self) -> dict[str, dict]:
-        """프로젝트 id → {"id", "name", "description", "created"} (만든 순서). 파일이 없으면 프로젝트가 없는 것이다.
+        """컬렉션 id → {"id", "name", "description", "created"} (만든 순서). 파일이 없으면 컬렉션이 없는 것이다.
 
-        파일이 있는데 읽지 못하면(동기화 중) 빈 목록으로 넘어가지 않는다 — 그대로 저장하면 프로젝트가 지워진다.
+        파일이 있는데 읽지 못하면(동기화 중) 빈 목록으로 넘어가지 않는다 — 그대로 저장하면 컬렉션이 지워진다.
         """
-        unavailable = "프로젝트 목록을 아직 읽을 수 없습니다. 구글 드라이브 동기화가 끝난 뒤 다시 시도해 주세요."
+        unavailable = "컬렉션 목록을 아직 읽을 수 없습니다. 구글 드라이브 동기화가 끝난 뒤 다시 시도해 주세요."
         try:
             raw = self.projects_path.read_text(encoding="utf-8")
         except FileNotFoundError:

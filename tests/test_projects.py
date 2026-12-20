@@ -1,6 +1,6 @@
-"""프로젝트(읽은 논문을 나눠 두기)와 '다음에 읽을 문헌' 목록.
+"""컬렉션(읽은 논문을 나눠 두기)와 '다음에 읽을 문헌' 목록.
 
-프로젝트는 읽은 논문에 붙는 표시이고, 인용 문헌 · 주장 · 주제는 그 논문을 따라간다.
+컬렉션은 읽은 논문에 붙는 표시이고, 인용 문헌 · 주장 · 주제는 그 논문을 따라간다.
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ def test_next_to_read_shows_works_already_waiting_for_review_and_drops_them_once
     assert len(render.citations(vault.papers())["hill2017computerized"]) == 2
 
 
-# ── 프로젝트 ──────────────────────────────────────────────────────────────
+# ── 컬렉션 ──────────────────────────────────────────────────────────────
 
 
 def test_projects_group_read_papers_and_cited_works_follow_them(client):
@@ -91,28 +91,28 @@ def test_projects_group_read_papers_and_cited_works_follow_them(client):
     assert [(p["name"], p["papers"]) for p in view["projects"]] == [("학위논문 2장", 1), ("방법론 리뷰", 1)] and view["unfiled"] == 0
     assert vault.paper(KIM)["projects"] == [a] and "projects" not in vault.paper("bates2015fitting")
 
-    # 프로젝트로 좁히면 그 논문과 그 논문이 인용한 문헌만, 그 안에서 센 값으로 나온다
+    # 컬렉션으로 좁히면 그 논문과 그 논문이 인용한 문헌만, 그 안에서 센 값으로 나온다
     rows = {r["citekey"]: r for r in wiki.paper_rows(vault, a)}
     assert set(rows) == {KIM, "lampit2014computerized", "hill2017computerized", "bates2015fitting"}
     assert rows[KIM]["member"] and rows["bates2015fitting"]["cited_by"] == 1 and rows["bates2015fitting"]["cited_claims"] == 1
     rows = {r["citekey"]: r for r in wiki.paper_rows(vault, b)}
     assert set(rows) == {CHOI, KIM, "bates2015fitting"}
-    # 다른 프로젝트의 읽은 논문이 인용 문헌으로 따라올 때는 그 논문 자신의 주장을 세지 않는다
+    # 다른 컬렉션의 읽은 논문이 인용 문헌으로 따라올 때는 그 논문 자신의 주장을 세지 않는다
     assert rows[KIM]["status"] == "read" and not rows[KIM]["member"] and rows[KIM]["own_claims"] == 0 and rows[KIM]["cited_by"] == 1
     assert rows["bates2015fitting"]["cited_by"] == 1 and rows["bates2015fitting"]["cited_claims"] == 2
     assert [r["citekey"] for r in wiki.reading_list(vault, b)["rows"]] == ["bates2015fitting"], "읽은 논문(kim)은 읽을 문헌이 아니다"
     assert {r["citekey"]: r["cited_by"] for r in wiki.paper_rows(vault)}["bates2015fitting"] == 2, "위키 전체의 값은 그대로다"
 
-    # 한 논문을 여러 프로젝트에 넣을 수 있다. 어디에도 넣지 않은 논문은 미분류
+    # 한 논문을 여러 컬렉션에 넣을 수 있다. 어디에도 넣지 않은 논문은 미분류
     assert client.put(f"/api/papers/{KIM}/projects", json={"projects": [a, b]}).json()["projects"] == [a, b]
     assert {r["citekey"] for r in wiki.paper_rows(vault, b) if r["member"]} == {KIM, CHOI}
     put_in(client, b, CHOI, on=False)
     assert client.get("/api/projects").json()["unfiled"] == 1
     assert {r["citekey"] for r in wiki.paper_rows(vault, wiki.UNFILED) if r["member"]} == {CHOI}
 
-    # 화면: 문헌 · 지도 · 검색을 프로젝트로 좁혀 본다. 지워진 프로젝트를 가리키는 옛 주소는 위키 전체로 열린다
+    # 화면: 문헌 · 지도 · 검색을 컬렉션으로 좁혀 본다. 지워진 컬렉션을 가리키는 옛 주소는 위키 전체로 열린다
     page = client.get(f"/papers?kind=read&project={a}")
-    assert page.status_code == 200 and "이 프로젝트의 문헌" in page.text and META["title"] in page.text and "Linear mixed models" not in page.text
+    assert page.status_code == 200 and "이 컬렉션의 문헌" in page.text and META["title"] in page.text and "Linear mixed models" not in page.text
     for url in (f"/papers?kind=next&project={a}", "/papers?project=none", "/papers?project=p00000000", f"/graph?project={a}", f"/search?q=lme4&project={a}", f"/wiki/p/{KIM}", "/inbox"):
         assert client.get(url).status_code == 200, url
     assert "학위논문 2장" in client.get(f"/wiki/p/{KIM}").text
@@ -134,12 +134,12 @@ def test_project_name_goes_into_the_paper_document_and_follows_renames(client):
     assert "projects:" not in kim_md.read_text(encoding="utf-8")
     put_in(client, a, KIM)
     assert 'projects: ["학위논문 2장"]' in kim_md.read_text(encoding="utf-8")
-    assert choi_md.read_text(encoding="utf-8") == before, "프로젝트에 넣지 않은 논문의 문서는 다시 쓰지 않는다"
+    assert choi_md.read_text(encoding="utf-8") == before, "컬렉션에 넣지 않은 논문의 문서는 다시 쓰지 않는다"
     assert client.put(f"/api/projects/{a}", json={"name": "학위논문 3장", "description": "바뀜"}).json()["project"]["description"] == "바뀜"
     assert 'projects: ["학위논문 3장"]' in kim_md.read_text(encoding="utf-8")
     assert vault.paper(KIM)["projects"] == [a], "논문에는 이름이 아니라 id 가 적혀 있어 이름을 바꿔도 논문 데이터는 그대로다"
 
-    # 프로젝트를 지우면 논문은 그대로 두고 표시만 뗀다
+    # 컬렉션을 지우면 논문은 그대로 두고 표시만 뗀다
     assert client.delete(f"/api/projects/{a}").json() == {"ok": True, "papers": 1}
     assert "projects" not in vault.paper(KIM) and "projects:" not in kim_md.read_text(encoding="utf-8")
     assert len(vault.paper(KIM)["claims"]) == 3 and client.get("/api/projects").json() == {"projects": [], "unfiled": 2}
@@ -150,32 +150,32 @@ def test_projects_survive_editing_a_paper_and_are_dropped_when_it_stops_being_re
     a, b = new_project(client, "A"), new_project(client, "B")
     put_in(client, a, KIM)
 
-    # [주장·키워드 수정] 뒤 승인하면 논문이 새로 만들어진다. 프로젝트는 이어받는다
+    # [주장·키워드 수정] 뒤 승인하면 논문이 새로 만들어진다. 컬렉션은 이어받는다
     key = client.post(f"/api/papers/{KIM}/edit").json()["key"]
     got = client.get(f"/api/pending/{key}").json()
     assert got["draft"]["projects"] == [a] and [p["name"] for p in got["projects"]] == ["A", "B"]
-    put_in(client, b, KIM)  # 검토안을 열어 둔 사이에 논문 문서에서 프로젝트를 바꿔도, 승인할 때 예전 값으로 되돌아가지 않는다
+    put_in(client, b, KIM)  # 검토안을 열어 둔 사이에 논문 문서에서 컬렉션을 바꿔도, 승인할 때 예전 값으로 되돌아가지 않는다
     draft = client.get(f"/api/pending/{key}").json()["draft"]
     assert draft["projects"] == [a, b]
     assert client.post(f"/api/pending/{key}/approve", json={"summary": draft["summary"], "claims": draft["claims"][:2]}).status_code == 200
     paper = vault.paper(KIM)
     assert paper["projects"] == [a, b] and len(paper["claims"]) == 2
 
-    # 검토 화면에서 프로젝트를 바꾸면 그것이 등록된다
+    # 검토 화면에서 컬렉션을 바꾸면 그것이 등록된다
     key = client.post(f"/api/papers/{KIM}/edit").json()["key"]
     draft = client.get(f"/api/pending/{key}").json()["draft"]
     assert client.put(f"/api/pending/{key}", json={"summary": draft["summary"], "claims": draft["claims"], "projects": [b, "p00000000"]}).status_code == 200
-    assert client.get(f"/api/pending/{key}").json()["draft"]["projects"] == [b], "없는 프로젝트는 버린다"
+    assert client.get(f"/api/pending/{key}").json()["draft"]["projects"] == [b], "없는 컬렉션은 버린다"
     assert client.post(f"/api/pending/{key}/approve", json={"summary": draft["summary"], "claims": draft["claims"], "projects": [b]}).status_code == 200
     assert vault.paper(KIM)["projects"] == [b]
 
-    # 논문을 다시 읽혀 등록해도(검토안에 프로젝트가 적혀 있지 않다) 지금 든 프로젝트가 이어진다
+    # 논문을 다시 읽혀 등록해도(검토안에 컬렉션이 적혀 있지 않다) 지금 든 컬렉션이 이어진다
     again = draft_for(vault, vault.root / vault.paper(KIM)["pdf"]["path"], PROPOSAL, again=True)
     assert client.get(f"/api/pending/{again}").json()["draft"]["projects"] == [b]
     wiki.approve(vault, again)
     assert vault.paper(KIM)["projects"] == [b]
 
-    # 읽은 논문을 지웠는데 다른 논문이 인용하고 있어 인용 문헌으로 남을 때는, 프로젝트 표시가 남지 않는다
+    # 읽은 논문을 지웠는데 다른 논문이 인용하고 있어 인용 문헌으로 남을 때는, 컬렉션 표시가 남지 않는다
     assert client.delete(f"/api/papers/{KIM}").json()["kept_as_cited"] is True
     kept = vault.paper(KIM)
     assert kept["kind"] == "cited" and "projects" not in kept
@@ -192,11 +192,54 @@ def test_search_can_be_narrowed_to_a_project(client):
     inside = client.get("/api/search", params={"q": "lme4", "project": b}).json()
     assert inside["papers"][0]["id"] == "bates2015fitting" and inside["papers"][0]["cited_by"] == 1
     assert client.get("/api/search", params={"q": "작업기억", "project": a}).json()["claims"]
-    assert client.get("/api/search", params={"q": "작업기억", "project": b}).json()["claims"] == [], "다른 프로젝트의 논문이 한 주장은 나오지 않는다"
+    assert client.get("/api/search", params={"q": "작업기억", "project": b}).json()["claims"] == [], "다른 컬렉션의 논문이 한 주장은 나오지 않는다"
     assert client.get("/api/search", params={"q": "작업기억", "project": "방법론"}).json()["claims"] == [], "이름으로도 고른다"
-    assert client.get("/api/search", params={"q": "lme4", "project": "없는 프로젝트"}).status_code == 400
+    assert client.get("/api/search", params={"q": "lme4", "project": "없는 컬렉션"}).status_code == 400
     page = client.get(f"/search?q=lme4&project={b}")
     assert page.status_code == 200 and "찾는 범위" in page.text and f'name="project" value="{b}"' in page.text, "위쪽 검색창도 같은 범위에서 찾는다"
+
+
+def test_home_and_keywords_can_be_narrowed_to_a_collection(client):
+    vault, _ = two_papers(client)
+    a, b, empty = new_project(client, "인지훈련", "작업기억 훈련의 효과"), new_project(client, "방법론"), new_project(client, "빈 컬렉션")
+    put_in(client, a, KIM)
+    put_in(client, b, CHOI)
+
+    # 숫자: 그 컬렉션 안에서 센 값. 다른 컬렉션의 읽은 논문(kim)이 인용 문헌으로 따라와도 이 컬렉션의 읽은 논문으로 세지 않는다
+    whole, sa, sb = wiki.stats(vault), wiki.stats(vault, a), wiki.stats(vault, b)
+    assert (whole["papers"], sa["papers"], sb["papers"]) == (2, 1, 1) and (sa["cited"], sb["cited"]) == (3, 1)
+    assert sa["claims"] == 3 and 0 < sb["claims"] < whole["claims"] + 1 and sb["keywords"] == 2 < whole["keywords"]
+    assert [r["citekey"] for r in wiki.insights(vault)["multi_source"]] == ["bates2015fitting"]
+    assert wiki.insights(vault, project=b)["multi_source"] == [], "한 편뿐인 컬렉션에서는 '여러 논문이 인용한 문헌'이 없다"
+
+    # 홈: 그 컬렉션만의 홈. 위키 전체의 일(저장 위치 등)은 나오지 않고, 메뉴와 링크가 컬렉션을 이어 간다
+    home = client.get(f"/?project={a}").text
+    assert "<h1>인지훈련</h1>" in home and "작업기억 훈련의 효과" in home and META["title"] in home and "Linear mixed models" not in home
+    assert "위키 저장 위치" not in home and "위키 저장 위치" in client.get("/").text
+    for link in (f'href="/wiki?project={a}"', f'href="/papers?project={a}"', f'href="/graph?project={a}"', f'href="/inbox?project={a}"'):
+        assert link in home, link
+    assert "이 컬렉션에 아직 논문이 없습니다" in client.get(f"/?project={empty}").text
+    assert "<h1>인지훈련</h1>" not in client.get("/").text and "/papers?kind=read#new-collection" in client.get("/").text
+
+    assert f"/papers?kind=read&amp;into={empty}" in client.get(f"/?project={empty}").text
+    assert f'<option value="{empty}" selected>' in client.get(f"/papers?kind=read&into={empty}").text, "고른 논문이 첫 컬렉션이 아니라 이 컬렉션에 들어간다"
+
+    # 키워드 목록: 그 컬렉션의 주장이 있는 키워드만
+    onto = vault.ontology()
+    training, wm = onto.find("전산화 인지훈련")["id"], onto.find("작업기억")["id"]
+    tree_a, tree_b = client.get(f"/wiki?project={a}").text, client.get(f"/wiki?project={b}").text
+    assert f'class="name" href="/wiki/k/{wm}?project={a}"' in tree_a and f"/wiki/k/{wm}?project={b}" not in tree_b
+    assert f'class="name" href="/wiki/k/{wm}"' in client.get("/wiki").text
+    assert "이 컬렉션에는 아직 주장이 없습니다" in client.get(f"/wiki?project={empty}").text
+
+    # 키워드 문서: 그 컬렉션의 논문이 한 주장만. 키워드는 위키 전체의 것이라 편집은 위키 전체에서만 한다
+    page_b, page_all = client.get(f"/wiki/k/{training}?project={b}").text, client.get(f"/wiki/k/{training}").text
+    assert f"/wiki/p/{CHOI}" in page_b and 'id="kw-delete"' not in page_b and 'id="kw-delete"' in page_all
+    assert page_b.count('class="claim"') < page_all.count('class="claim"')
+    assert "이 컬렉션에는 이 키워드의 주장이 없습니다" in client.get(f"/wiki/k/{wm}?project={b}").text
+    # 지워졌거나 잘못된 컬렉션을 가리키는 주소는 위키 전체로 열린다
+    for url in ("/?project=p00000000", "/wiki?project=p00000000", f"/wiki/k/{wm}?project=p00000000", "/?project=none", "/wiki?project=none"):
+        assert client.get(url).status_code == 200, url
 
 
 def test_project_map_uses_the_places_of_the_whole_map_and_never_overwrites_them(client):
@@ -209,18 +252,18 @@ def test_project_map_uses_the_places_of_the_whole_map_and_never_overwrites_them(
     nodes = {n["full_name"]: n for n in part["graph"]["nodes"]}
     whole = {n["full_name"]: n for n in full["nodes"]}
     assert set(nodes) == {"전산화 인지훈련", "선형 혼합효과모형"} and set(nodes) < set(whole)
-    assert all((nodes[k]["x"], nodes[k]["y"]) == (whole[k]["x"], whole[k]["y"]) for k in nodes), "프로젝트를 바꿔도 주제가 같은 자리에 있다"
-    assert nodes["전산화 인지훈련"]["n_papers"] == 2 < whole["전산화 인지훈련"]["n_papers"], "크기는 그 프로젝트 안에서 센 값이다"
+    assert all((nodes[k]["x"], nodes[k]["y"]) == (whole[k]["x"], whole[k]["y"]) for k in nodes), "컬렉션을 바꿔도 주제가 같은 자리에 있다"
+    assert nodes["전산화 인지훈련"]["n_papers"] == 2 < whole["전산화 인지훈련"]["n_papers"], "크기는 그 컬렉션 안에서 센 값이다"
     colors = {c["name"]: c["color"] for c in full["categories"]}
     assert all(colors[c["name"]] == c["color"] for c in part["graph"]["categories"]) and len(part["graph"]["categories"]) <= len(full["categories"])
     assert part["graph"]["totals"]["read"] == 1 and set(part["evidence"]["papers"]) == {CHOI, KIM, "bates2015fitting"}
     assert all(s["id"] == CHOI for c in part["evidence"]["claims"] for s in c["sources"])
-    assert (vault.meta_dir / "map.json").read_bytes() == saved, "프로젝트 지도는 저장된 배치를 읽기만 한다"
+    assert (vault.meta_dir / "map.json").read_bytes() == saved, "컬렉션 지도는 저장된 배치를 읽기만 한다"
 
-    empty = client.get("/api/map", params={"project": new_project(client, "빈 프로젝트")}).json()
+    empty = client.get("/api/map", params={"project": new_project(client, "빈 컬렉션")}).json()
     assert empty["graph"]["nodes"] == [] and empty["graph"]["categories"] == [] and empty["evidence"]["claims"] == []
-    assert client.get("/api/map", params={"project": "없는 프로젝트"}).status_code == 400
-    assert client.post("/api/map/layout", params={"project": a}).status_code == 200  # 배치를 다시 계산해도 프로젝트 지도가 돌아온다
+    assert client.get("/api/map", params={"project": "없는 컬렉션"}).status_code == 400
+    assert client.post("/api/map/layout", params={"project": a}).status_code == 200  # 배치를 다시 계산해도 컬렉션 지도가 돌아온다
     assert topicmap.export(vault)["graph"]["totals"]["topics"] == len(whole)
 
 
@@ -234,14 +277,14 @@ def test_project_chosen_when_dropping_a_pdf_is_kept_through_review(client, tmp_p
     job = runner.wait(r.json()["id"], timeout=60)
     assert job["state"] == "done", job
     draft = client.get(f"/api/pending/{job['draft']}").json()["draft"]
-    assert draft["projects"] == [a], "올릴 때 고른 프로젝트가 검토안에 적혀 있다 (없는 프로젝트는 버린다)"
+    assert draft["projects"] == [a], "올릴 때 고른 컬렉션이 검토안에 적혀 있다 (없는 컬렉션은 버린다)"
     wiki.propose(vault, job["draft"])  # 검토안을 다시 만들어도 남는다
     assert vault.pending(job["draft"])["projects"] == [a]
     r = client.post(f"/api/pending/{job['draft']}/approve", json={"summary": draft["summary"], "claims": draft["claims"], "projects": [a, b]})
     assert r.status_code == 200, r.text
     assert vault.paper(KIM)["projects"] == [a, b]
 
-    # 프로젝트를 고르지 않고 올리면 미분류로 등록된다
+    # 컬렉션을 고르지 않고 올리면 미분류로 등록된다
     other = start(client, upload(client, pdf_bytes(tmp_path, width=310), "둘째.pdf").json()["path"])
     assert "projects" not in vault.pending(other["draft"])
 
@@ -253,7 +296,7 @@ def test_projects_file_that_cannot_be_read_stops_work_instead_of_losing_projects
     vault.projects_path.write_text("{ 동기화가 덜 끝난 파일", encoding="utf-8")
     with pytest.raises(VaultUnavailable):
         vault.projects()
-    assert client.post("/api/projects", json={"name": "B"}).status_code == 503, "읽지 못한 채로 저장하면 기존 프로젝트가 지워진다"
+    assert client.post("/api/projects", json={"name": "B"}).status_code == 503, "읽지 못한 채로 저장하면 기존 컬렉션이 지워진다"
     assert client.get("/papers").status_code == 503
     assert vault.paper(KIM)["projects"] == [a]
 
@@ -261,9 +304,9 @@ def test_projects_file_that_cannot_be_read_stops_work_instead_of_losing_projects
 def test_projects_and_next_to_read_from_the_command_line(client, capsys):
     vault, _ = two_papers(client)
     capsys.readouterr()
-    assert cli.main(["project"]) == 0 and "아직 프로젝트가 없습니다" in capsys.readouterr().out
+    assert cli.main(["project"]) == 0 and "아직 컬렉션이 없습니다" in capsys.readouterr().out
     assert cli.main(["project", "add", "방법론", "통계", "방법"]) == 0
-    assert cli.main(["project", "assign", "방법론", f"@{CHOI}"]) == 0 and "1편을 프로젝트에 넣었습니다" in capsys.readouterr().out
+    assert cli.main(["project", "assign", "방법론", f"@{CHOI}"]) == 0 and "1편을 컬렉션에 넣었습니다" in capsys.readouterr().out
     assert cli.main(["project", "list"]) == 0
     out = capsys.readouterr().out
     assert "- 방법론 — 읽은 논문 1편  (통계 방법)" in out and "(미분류) — 읽은 논문 1편" in out
@@ -282,6 +325,14 @@ def test_projects_and_next_to_read_from_the_command_line(client, capsys):
     assert cli.main(["papers", "--read", "--project", "방법론", "--json"]) == 0
     assert [r["citekey"] for r in json.loads(capsys.readouterr().out)] == [CHOI]
     assert cli.main(["search", "작업기억", "--project", "없는것"]) == 1 and "찾을 수 없습니다" in capsys.readouterr().err
+
+    # 새 이름(collection · --collection)과 예전 이름(project · --project)이 같은 일을 한다
+    for flag in ("--collection", "--project"):
+        assert cli.main(["tree", flag, "방법론"]) == 0
+        out = capsys.readouterr().out
+        assert "선형 혼합효과모형" in out and "작업기억" not in out
+        assert cli.main(["insights", flag, "방법론", "--json"]) == 0 and json.loads(capsys.readouterr().out)["multi_source"] == []
+    assert cli.main(["collection"]) == 0 and "- 방법론 — 읽은 논문 1편" in capsys.readouterr().out
 
     assert cli.main(["project", "rename", "방법론", "분석 방법"]) == 0 and cli.main(["project", "remove", "분석 방법", CHOI]) == 0
     assert "projects" not in vault.paper(CHOI)

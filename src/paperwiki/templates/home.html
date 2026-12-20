@@ -1,23 +1,35 @@
 {% extends "base.html" %}
-{% from "_macros.html" import ask_claude %}
+{% from "_macros.html" import ask_claude, scope_bar %}
 {% block content %}
 <header class="page-head">
+  {% if scope_id %}
+  <div class="eyebrow">컬렉션</div>
+  <h1>{{ scope_name }}</h1>
+  {% if scope_desc %}<p class="doc-desc">{{ scope_desc }}</p>{% endif %}
+  <p class="lead">{{ ("어느 컬렉션에도 넣지 않은 읽은 논문과, 그 논문들이 인용한 문헌 · 주장입니다." if scope_id == "none" else "이 컬렉션에 넣은 읽은 논문과, 그 논문들이 인용한 문헌 · 주장입니다.") }} 아래 숫자와 목록은 모두 이 범위 안에서 센 것입니다.</p>
+  {% else %}
   <div class="eyebrow">개인 문헌 위키</div>
   <h1>어떤 주장에 어떤 문헌을 인용하는지가 쌓입니다</h1>
   <p class="lead">논문 PDF를 끌어다 놓으면 Claude Code가 뒤에서 읽고, 그 논문이 다른 문헌을 인용하며 한 주장이 검토를 거쳐 키워드별로 정리됩니다. 여기서는 키워드에서 주장으로, 주장에서 인용된 문헌으로 따라가며 읽습니다.</p>
+  {% endif %}
+  {{ scope_bar("/", projects, unfiled, scope_id, add=true) }}
   <div class="actions">
-    <a class="btn btn-primary btn-lg" href="/inbox">논문 넣기</a>
-    <a class="btn btn-lg" href="/wiki">키워드 탐색</a>
-    <a class="btn btn-lg" href="/papers?kind=next" title="많이 인용됐지만 원문은 아직 읽지 않은 문헌">다음에 읽을 문헌</a>
-    <a class="btn btn-lg" href="/graph">지도로 보기</a>
+    <a class="btn btn-primary btn-lg" href="/inbox{{ scope_path if scope_id != "none" }}">논문 넣기</a>
+    <a class="btn btn-lg" href="/wiki{{ scope_path }}">키워드 탐색</a>
+    <a class="btn btn-lg" href="/papers?kind=next{{ scope_q }}" title="많이 인용됐지만 원문은 아직 읽지 않은 문헌">다음에 읽을 문헌</a>
+    <a class="btn btn-lg" href="/graph{{ scope_path }}">지도로 보기</a>
   </div>
 </header>
 
 <div class="stats">
-  <a class="stat" href="/papers?kind=read"><div class="num">{{ stats.papers }}</div><div class="label">읽은 논문</div></a>
-  <a class="stat" href="/papers?kind=cited"><div class="num">{{ stats.cited }}</div><div class="label">인용 문헌</div></a>
-  <a class="stat" href="/wiki"><div class="num">{{ stats.claims }}</div><div class="label">주장 · 키워드 {{ stats.keywords }}</div></a>
+  <a class="stat" href="/papers?kind=read{{ scope_q }}"><div class="num">{{ stats.papers }}</div><div class="label">읽은 논문</div></a>
+  <a class="stat" href="/papers?kind=cited{{ scope_q }}"><div class="num">{{ stats.cited }}</div><div class="label">인용 문헌</div></a>
+  <a class="stat" href="/wiki{{ scope_path }}"><div class="num">{{ stats.claims }}</div><div class="label">주장 · 키워드 {{ stats.keywords }}</div></a>
+  {% if scope_id %}
+  <a class="stat" href="/papers?kind=next{{ scope_q }}"><div class="num">{{ next_n }}</div><div class="label">다음에 읽을 문헌</div></a>
+  {% else %}
   <a class="stat {{ 'hot' if stats.pending or stats.new_pdfs }}" href="/inbox"><div class="num">{{ stats.pending + stats.new_pdfs }}</div><div class="label">새 논문 · 검토 대기</div></a>
+  {% endif %}
 </div>
 
 <div class="grid-2 section">
@@ -35,7 +47,7 @@
     {% endif %}
 
     {% if multi_source %}
-    <div class="section-head"><h2>여러 논문이 인용한 문헌</h2><a class="more" href="/papers?kind=all&amp;sort=cited">전체 보기</a></div>
+    <div class="section-head"><h2>여러 논문이 인용한 문헌</h2><a class="more" href="/papers?kind=all&amp;sort=cited{{ scope_q }}">전체 보기</a></div>
     <div class="card flush rows" style="margin-bottom: 40px">
       {% for p in multi_source %}
       <a class="row" href="/wiki/p/{{ p.citekey }}">
@@ -64,7 +76,7 @@
     {% endif %}
 
     {% if multi_direction %}
-    <div class="section-head"><h2>여러 방향으로 인용된 문헌</h2><a class="more" href="/papers?kind=all&amp;sort=directions">전체 보기</a></div>
+    <div class="section-head"><h2>여러 방향으로 인용된 문헌</h2><a class="more" href="/papers?kind=all&amp;sort=directions{{ scope_q }}">전체 보기</a></div>
     <div class="card flush rows" style="margin-bottom: 40px">
       {% for p in multi_direction %}
       <a class="row" href="/wiki/p/{{ p.citekey }}">
@@ -75,7 +87,7 @@
     </div>
     {% endif %}
 
-    <div class="section-head"><h2>최근 읽은 논문</h2>{% if recent %}<a class="more" href="/papers?kind=read">전체 보기</a>{% endif %}</div>
+    <div class="section-head"><h2>최근 읽은 논문</h2>{% if recent %}<a class="more" href="/papers?kind=read{{ scope_q }}">전체 보기</a>{% endif %}</div>
     {% if recent %}
     <div class="card flush rows">
       {% for p in recent %}
@@ -84,6 +96,12 @@
         <div class="side">주장 {{ p.claims }}</div>
       </a>
       {% endfor %}
+    </div>
+    {% elif scope_id %}
+    <div class="card empty">
+      <h3>이 컬렉션에 아직 논문이 없습니다</h3>
+      <p>이미 읽은 논문은 목록에서 골라 한꺼번에 넣고, 새 논문은 올릴 때 이 컬렉션을 고르세요.<br>인용 문헌과 주장은 논문을 따라 함께 들어옵니다.</p>
+      <div class="inline" style="justify-content: center"><a class="btn btn-primary" href="/papers?kind=read&amp;into={{ scope_id }}">읽은 논문에서 고르기</a><a class="btn" href="/inbox{{ scope_path }}">새 논문 넣기</a></div>
     </div>
     {% else %}
     <div class="card empty">
@@ -99,18 +117,18 @@
       <div class="section-head"><h2>주장이 많은 키워드</h2></div>
       <div class="card">
         {% if top %}
-        <div class="chips">{% for k in top %}<a class="chip" href="/wiki/k/{{ k.id }}">{{ k.name }} <span class="n">{{ k.n }}</span></a>{% endfor %}</div>
+        <div class="chips">{% for k in top %}<a class="chip" href="/wiki/k/{{ k.id }}{{ scope_path }}">{{ k.name }} <span class="n">{{ k.n }}</span></a>{% endfor %}</div>
         {% else %}
         <p class="hint">논문을 등록하면 키워드가 여기에 나타납니다.</p>
         {% endif %}
         <div style="margin-top: 22px">
           {% for r in roots %}
-          <a class="row" href="/wiki/k/{{ r.id }}" style="padding: 9px 0"><div class="grow"><div class="title">{{ r.name }}</div></div><div class="side">하위 {{ r.children }} · 주장 {{ r.claims }}</div></a>
+          <a class="row" href="/wiki/k/{{ r.id }}{{ scope_path }}" style="padding: 9px 0"><div class="grow"><div class="title">{{ r.name }}</div></div><div class="side">하위 {{ r.children }} · 주장 {{ r.claims }}</div></a>
           {% endfor %}
         </div>
       </div>
     </div>
-    {% if dream.pending or dream.open or dream.due %}
+    {% if not scope_id and (dream.pending or dream.open or dream.due) %}
     <div class="card">
       <div class="label">위키 정리</div>
       {% if dream.pending %}
@@ -125,24 +143,28 @@
       {% endif %}
     </div>
     {% endif %}
+    {% if not scope_id %}
     <div class="card">
       <div class="label">논문 넣기 · 학습은 여기서</div>
       {% if stats.new_pdfs %}<p style="margin-top: 8px">논문 폴더에 아직 정리하지 않은 PDF가 <b>{{ stats.new_pdfs }}편</b> 있습니다.</p>{% endif %}
       <p style="margin-top: 8px">PDF를 끌어다 놓고 <b>바로 정리</b>하거나, 파트마다 원문·번역을 읽고 퀴즈를 풀며 <b>학습하며 정리</b>합니다.</p>
       <div class="inline" style="margin-top: 12px"><a class="btn btn-primary btn-sm" href="/inbox">새 논문</a><a class="btn btn-sm" href="/study">학습</a></div>
     </div>
+    {% endif %}
     <div class="card">
       <div class="label">글을 쓸 때는 Claude Code에서</div>
       <p style="margin-top: 8px">원고를 쓰는 폴더에서 Claude Code를 열고 이렇게 요청하면, 위키에서 비슷한 주장을 찾아 그 주장에 인용된 문헌을 인용합니다.</p>
-      {{ ask_claude("이 문장에 인용할 문헌을 paper wiki에서 찾아 넣어줘") }}
+      {{ ask_claude("paper wiki의 '" ~ scope_name ~ "' 컬렉션에서 이 문장에 인용할 문헌을 찾아 넣어줘" if scope_id and scope_id != "none" else "이 문장에 인용할 문헌을 paper wiki에서 찾아 넣어줘") }}
       {% if not (skill.installed and skill.current) %}<p class="hint" style="margin-top: 12px">이 컴퓨터의 Claude Code 스킬이 없거나 예전 것입니다. <a class="link" href="/settings">설정에서 설치</a></p>{% endif %}
     </div>
+    {% if not scope_id %}
     <div class="card">
       <div class="label">위키 저장 위치</div>
       <p><span class="badge {{ 'ok' if storage.kind == 'gdrive' }}">{% if storage.kind == "gdrive" %}구글 드라이브{% if storage.email %} · {{ storage.email }}{% endif %}{% else %}이 컴퓨터 (로컬){% endif %}</span></p>
       <p style="margin-top: 10px"><code class="path">{{ vault_path }}</code></p>
       <p class="hint" style="margin-top: 12px">이 폴더를 Obsidian에서 보관함(vault)으로 열면 그래프와 링크로도 탐색할 수 있습니다.</p>
     </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

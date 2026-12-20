@@ -255,7 +255,12 @@ def _own_claim_view(claim: dict, onto, papers: dict, stats: dict) -> dict:
     }
 
 
-def _tree(onto, counts) -> list[dict]:
+def _tree(onto, counts, used_only: bool = False) -> list[dict]:
+    """키워드 트리. used_only 면 (하위까지) 주장이 있는 키워드만 — 컬렉션으로 좁혀 볼 때 빈 키워드를 늘어놓지 않는다."""
+
+    def shown(nodes):
+        return [n for n in nodes if not used_only or counts[n["id"]]["claims"]]
+
     def build(node):
         return {
             "id": node["id"],
@@ -263,43 +268,47 @@ def _tree(onto, counts) -> list[dict]:
             "aliases": node.get("aliases", []),
             "claims": counts[node["id"]]["claims"],
             "papers": counts[node["id"]]["papers"],
-            "children": [build(c) for c in onto.children(node["id"])],
+            "children": [build(c) for c in shown(onto.children(node["id"]))],
         }
 
-    return [build(r) for r in onto.roots()]
+    return [build(r) for r in shown(onto.roots())]
 
 
 @app.get("/")
-def home(request: Request):
+def home(request: Request, project: str = ""):
+    """홈. 컬렉션을 고르면 그 컬렉션의 논문들로 만든 작은 위키처럼 보인다 (검토 대기 · 위키 정리 같은 위키 전체의 일은 전체 홈에만)."""
     state, vault = vault_state()
     if state != "ok":
         return RedirectResponse("/settings", status_code=302)
-    onto, papers = vault.ontology(), vault.papers()
+    scope = _page_scope(vault, project)
+    onto, papers = vault.ontology(), wiki.scoped(vault, scope)
     usage = render.build_usage(papers, onto)
     counts = render.subtree_counts(onto, usage)
-    recent = sorted((p for p in papers.values() if render.is_read(p)), key=lambda p: p.get("added", ""), reverse=True)[:6]
+    recent = sorted((p for p in papers.values() if render.in_scope(p)), key=lambda p: p.get("added", ""), reverse=True)[:6]
     top = sorted(
         (n for n in onto.nodes.values() if usage.get(n["id"])),
         key=lambda n: (-counts[n["id"]]["direct"], n["name"]),
     )[:14]
-    found = wiki.insights(vault, limit=6)
+    found = wiki.insights(vault, limit=6, project=scope)
     return page(
         request,
         "home.html",
         "home",
-        stats=wiki.stats(vault),
+        stats=wiki.stats(vault, scope),
+        next_n=wiki.reading_list(vault, scope)["total"] if scope else 0,
         recent=[{"id": p["id"], "cite": render.cite_short(p), "title": render.one_line(p.get("title")), "claims": len(p.get("claims", []))} for p in recent],
         top=[{"id": n["id"], "name": n["name"], "n": counts[n["id"]]["direct"]} for n in top],
-        roots=[{"id": r["id"], "name": r["name"], "claims": counts[r["id"]]["claims"], "children": len(onto.descendants(r["id"]))} for r in onto.roots()],
+        roots=[{"id": r["id"], "name": r["name"], "claims": counts[r["id"]]["claims"], "children": sum(1 for k in onto.descendants(r["id"]) if not scope or counts[k]["claims"])} for r in onto.roots() if not scope or counts[r["id"]]["claims"]],
         multi_source=found["multi_source"],
-        split=wiki.duplicates(vault),  # 같은 문헌이 둘로 갈렸을 수 있는 쌍 — 갈려 있으면 위의 집계에서 빠진다
+        split=[] if scope else wiki.duplicates(vault),  # 같은 문헌이 둘로 갈렸을 수 있는 쌍 — 갈려 있으면 위의 집계에서 빠진다
         multi_direction=found["multi_direction"],
-        queue=[_pending_row(d) for d in vault.pending_all()],
+        queue=[] if scope else [_pending_row(d) for d in vault.pending_all()],
         dream=dream.status(vault),
         storage=config.storage_info(str(vault.root)),
         vault_path=str(vault.root),
         pdf_dir=str(vault.pdf_dir),
         skill=integration.status(str(vault.root)),
+        **_scope_ctx(vault, scope),
     )
 
 
@@ -386,13 +395,14 @@ def paper_pdf(paper_id: str):
 
 
 @app.get("/wiki")
-def wiki_page(request: Request):
+def wiki_page(request: Request, project: str = ""):
     if vault_state()[0] != "ok":
         return RedirectResponse("/settings", status_code=302)
     vault = need_vault()
-    onto, papers = vault.ontology(), vault.papers()
+    scope = _page_scope(vault, project)
+    onto, papers = vault.ontology(), wiki.scoped(vault, scope)
     counts = render.subtree_counts(onto, render.build_usage(papers, onto))
-    return page(request, "wiki.html", "wiki", tree=_tree(onto, counts), total=len(onto.nodes), flat=onto.flat())
+    return page(request, "wiki.html", "wiki", tree=_tree(onto, counts, used_only=bool(scope)), total=len(onto.nodes), flat=onto.flat(), **_scope_ctx(vault, scope))
 
 
 PAPER_SORTS = {
@@ -405,7 +415,7 @@ NEXT_TOPS = (10, 15, 20)  # 다음에 읽을 문헌: 상위 몇 편을 볼지
 
 
 def _page_scope(vault: Vault, project: str) -> str | None:
-    """주소의 project 값을 범위로. 지워진 프로젝트를 가리키는 옛 주소는 위키 전체로 본다 (화면을 오류로 만들지 않는다)."""
+    """주소의 project 값을 범위로. 지워진 컬렉션을 가리키는 옛 주소는 위키 전체로 본다 (화면을 오류로 만들지 않는다)."""
     try:
         return wiki.resolve_project(vault, project)
     except WikiError:
@@ -413,20 +423,24 @@ def _page_scope(vault: Vault, project: str) -> str | None:
 
 
 def _scope_ctx(vault: Vault, scope: str | None) -> dict:
-    """프로젝트로 좁힐 수 있는 화면(문헌 · 지도 · 검색)이 함께 쓰는 값."""
+    """컬렉션으로 좁힐 수 있는 화면(홈 · 키워드 · 문헌 · 지도 · 검색)이 함께 쓰는 값."""
     view = wiki.projects_view(vault)
     names = {p["id"]: p["name"] for p in view["projects"]}
+    mine = next((p for p in view["projects"] if p["id"] == scope), {})
     return {
         "projects": view["projects"],
         "unfiled": view["unfiled"],
         "scope_id": scope or "",
         "scope_name": "미분류" if scope == wiki.UNFILED else names.get(scope, ""),
+        "scope_desc": mine.get("description") or "",
+        "scope_path": f"?project={scope}" if scope else "",  # 주소 뒤에 바로 붙이는 조각 (메뉴 · 키워드 링크가 컬렉션을 이어 가게)
         "scope_q": f"&project={scope}" if scope else "",  # 다른 주소에 덧붙이는 조각 (id 는 글자·숫자뿐이라 그대로 쓴다)
     }
 
 
 @app.get("/papers")
-def papers_page(request: Request, kind: str = "all", sort: str = "", project: str = "", top: str = ""):
+def papers_page(request: Request, kind: str = "all", sort: str = "", project: str = "", top: str = "", into: str = ""):
+    """into: 빈 컬렉션에서 [읽은 논문에서 고르기]로 왔을 때, 고른 논문을 넣을 컬렉션 (넣기 칸에 미리 골라 둔다)."""
     if vault_state()[0] != "ok":
         return RedirectResponse("/settings", status_code=302)
     vault = need_vault()
@@ -456,20 +470,21 @@ def papers_page(request: Request, kind: str = "all", sort: str = "", project: st
         r["keywords"] = [onto.nodes[k] for k in r["keyword_ids"][:4]]
         r["more"] = max(0, len(r["keyword_ids"]) - 4)
         r["project_names"] = [names[i] for i in r["projects"]]
-    return page(request, "papers.html", "papers", rows=rows, kind=kind, sort=sort, totals=totals, top=top_n, tops=NEXT_TOPS, skipped=skipped, **ctx)
+    return page(request, "papers.html", "papers", rows=rows, kind=kind, sort=sort, totals=totals, top=top_n, tops=NEXT_TOPS, skipped=skipped, into=into, **ctx)
 
 
 @app.get("/wiki/k/{node_id}")
-def keyword_page(request: Request, node_id: str, sub: int = 0):
+def keyword_page(request: Request, node_id: str, sub: int = 0, project: str = ""):
     vault = need_vault()
-    onto, papers = vault.ontology(), vault.papers()
+    scope = _page_scope(vault, project)
+    onto, papers = vault.ontology(), wiki.scoped(vault, scope)
     node = onto.get(node_id)
     if not node:
         raise HTTPException(404, "키워드를 찾을 수 없습니다.")
     usage = render.build_usage(papers, onto)
     counts = render.subtree_counts(onto, usage)
     all_groups = render.claim_groups(papers)
-    stats = render.paper_stats(papers, onto)
+    stats = render.paper_stats(vault.papers(), onto)  # 문헌 옆의 숫자는 컬렉션을 골라도 '위키 전체에서 몇 편이 인용했는지'다
     ids = [node_id, *(onto.descendants(node_id) if sub else [])]
     groups: dict[str, list] = {t: [] for t in CLAIM_TYPES}
     seen = set()
@@ -498,11 +513,12 @@ def keyword_page(request: Request, node_id: str, sub: int = 0):
         top_cited=ranked[:12],
         top_more=max(0, len(ranked) - 12),
         counts=counts[node_id],
-        children=[{**c, **counts[c["id"]]} for c in onto.children(node_id)],
+        children=[{**c, **counts[c["id"]]} for c in onto.children(node_id) if not scope or counts[c["id"]]["claims"]],
         related=[{"id": n["id"], "name": n["name"], "n": k} for n, k in render.related_keywords(node_id, papers, onto)],
         sub=bool(sub),
         notes=notes.strip(),
         flat=[f for f in onto.flat() if f["id"] != node_id and f["id"] not in onto.descendants(node_id)],
+        **_scope_ctx(vault, scope),
     )
 
 
@@ -797,7 +813,7 @@ def api_pending_one(key: str):
         "note": info["note"],
     }
     projects = vault.projects()
-    if "projects" not in out and out.get("replaces_kind") == "read":  # 다시 읽힌 논문: 지금 든 프로젝트가 그대로 이어진다
+    if "projects" not in out and out.get("replaces_kind") == "read":  # 다시 읽힌 논문: 지금 든 컬렉션이 그대로 이어진다
         out["projects"] = (vault.paper(out["replaces"]) or {}).get("projects") or []
     out["projects"] = render.project_ids(out, projects)
     return {"draft": out, "ontology": vault.ontology().flat(), "projects": [{"id": p["id"], "name": p["name"]} for p in projects.values()]}
@@ -911,7 +927,7 @@ def api_job_start(body: dict = Body(...)):
         target = (vault.root / source).resolve() if source and not Path(source).is_absolute() else None
         if not target or vault.pdf_dir.resolve() not in target.parents or target.suffix.lower() != ".pdf" or not target.is_file():
             raise HTTPException(400, "논문 폴더 안의 PDF 를 골라 주세요.")
-        projects = render.project_ids(body, vault.projects())  # 등록되면 들어갈 프로젝트 (검토 화면에서 바꿀 수 있다)
+        projects = render.project_ids(body, vault.projects())  # 등록되면 들어갈 컬렉션 (검토 화면에서 바꿀 수 있다)
         return runner.start_paper(vault, str(target), mode=str(body.get("mode") or "read"), lang=str(body.get("lang") or "ko"), again=bool(body.get("again")), projects=projects)
     if kind == "dream":
         return runner.start_dream(vault)
@@ -1169,14 +1185,14 @@ def api_paper_reading(paper_id: str, body: dict = Body(...)):
 
 @app.put("/api/papers/{paper_id}/projects")
 def api_paper_projects(paper_id: str, body: dict = Body(...)):
-    """읽은 논문 한 편이 드는 프로젝트를 정한다."""
+    """읽은 논문 한 편이 드는 컬렉션을 정한다."""
     ids = body.get("projects")
     if not isinstance(ids, list):
-        raise HTTPException(400, "프로젝트 목록이 필요합니다.")
+        raise HTTPException(400, "컬렉션 목록이 필요합니다.")
     return {"ok": True, "projects": wiki.set_paper_projects(need_vault(), draft_key(paper_id), [str(i) for i in ids])}
 
 
-# ── API: 프로젝트 ────────────────────────────────────────────────────────
+# ── API: 컬렉션 ────────────────────────────────────────────────────────
 
 
 @app.get("/api/projects")
@@ -1204,7 +1220,7 @@ def api_project_delete(project_id: str):
 
 @app.post("/api/projects/{project_id}/papers")
 def api_project_papers(project_id: str, body: dict = Body(...)):
-    """읽은 논문 여러 편을 한 프로젝트에 넣거나(on) 뺀다."""
+    """읽은 논문 여러 편을 한 컬렉션에 넣거나(on) 뺀다."""
     ids = body.get("papers")
     if not isinstance(ids, list):
         raise HTTPException(400, "논문 목록이 필요합니다.")
@@ -1213,14 +1229,14 @@ def api_project_papers(project_id: str, body: dict = Body(...)):
 
 @app.get("/api/map")
 def api_map(project: str = ""):
-    """주제 지도가 읽는 전부: graph(분류·주제·연결·좌표)와 evidence(주장·문헌). project 를 주면 그 프로젝트의 논문만으로."""
+    """주제 지도가 읽는 전부: graph(분류·주제·연결·좌표)와 evidence(주장·문헌). project 를 주면 그 컬렉션의 논문만으로."""
     vault = need_vault()
     return topicmap.export(vault, wiki.resolve_project(vault, project))
 
 
 @app.post("/api/map/layout")
 def api_map_layout(project: str = ""):
-    """저장된 좌표를 버리고 처음부터 다시 배치한다 (배치는 위키 전체 지도 하나이고, 프로젝트 지도도 그 자리를 쓴다)."""
+    """저장된 좌표를 버리고 처음부터 다시 배치한다 (배치는 위키 전체 지도 하나이고, 컬렉션 지도도 그 자리를 쓴다)."""
     vault = need_vault()
     scope = wiki.resolve_project(vault, project)
     topicmap.reset_layout(vault)

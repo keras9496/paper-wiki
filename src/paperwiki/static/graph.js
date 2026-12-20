@@ -21,7 +21,7 @@
   const focusEl = $("#focus");
   const panel = $("#panel");
 
-  // 프로젝트로 좁힌 지도: 그 프로젝트의 논문이 한 주장만으로 만든다 (자리와 색은 위키 전체 지도와 같다). 바꾸면 화면을 다시 연다.
+  // 컬렉션으로 좁힌 지도: 그 컬렉션의 논문이 한 주장만으로 만든다 (자리와 색은 위키 전체 지도와 같다). 바꾸면 화면을 다시 연다.
   const PROJECT = $("#map-grid").dataset.project || "";
   const PROJECT_NAME = $("#map-grid").dataset.projectName || "";
   const mapUrl = (path) => path + (PROJECT ? `?project=${encodeURIComponent(PROJECT)}` : "");
@@ -39,7 +39,7 @@
   const E = data.evidence;
   if (!G.nodes.length) {
     const empty = PROJECT
-      ? [h("h3", null, `'${PROJECT_NAME}'에는 아직 지도에 올릴 주장이 없습니다`), h("p", null, "이 범위에 든 읽은 논문이 없습니다. 문헌 화면에서 읽은 논문을 골라 프로젝트에 넣으면 여기에 나타납니다."), h("div", { class: "inline", style: "justify-content:center" }, h("a", { class: "btn btn-primary", href: "/papers?kind=read" }, "읽은 논문 보기"), h("a", { class: "btn", href: "/graph" }, "위키 전체 지도"))]
+      ? [h("h3", null, `'${PROJECT_NAME}'에는 아직 지도에 올릴 주장이 없습니다`), h("p", null, "이 범위에 든 읽은 논문이 없습니다. 문헌 화면에서 읽은 논문을 골라 컬렉션에 넣으면 여기에 나타납니다."), h("div", { class: "inline", style: "justify-content:center" }, h("a", { class: "btn btn-primary", href: "/papers?kind=read" }, "읽은 논문 보기"), h("a", { class: "btn", href: "/graph" }, "위키 전체 지도"))]
       : [h("h3", null, "아직 지도에 올릴 주장이 없습니다"), h("p", null, "논문을 읽혀 주장이 위키에 등록되면, 키워드가 주제가 되어 여기에 나타납니다."), h("a", { class: "btn btn-primary", href: "/inbox" }, "새 논문 · 검토로 가기")];
     fill($("#map-grid"), h("div", { class: "card empty map-empty" }, empty));
     $(".map-bar").hidden = true;

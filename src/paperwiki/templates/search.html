@@ -33,7 +33,7 @@
     <div class="section-head"><h2>키워드</h2><span class="n">{{ results.keywords | length }}</span></div>
     <div class="card flush rows">
       {% for k in results.keywords %}
-      <a class="row" href="/wiki/k/{{ k.id }}">
+      <a class="row" href="/wiki/k/{{ k.id }}{{ scope_path }}">
         <div class="grow"><div class="title">{{ k.name }}</div><div class="sub">{{ k.path[:-1] | join(" › ") }}{% if k.aliases %} · {{ k.aliases | join(", ") }}{% endif %}</div></div>
         <div class="side">{% if k.claims %}주장 {{ k.claims }} · 문헌 {{ k.papers }}{% else %}비어 있음{% endif %}</div>
       </a>
@@ -45,7 +45,7 @@
   {% if claims %}
   <section class="section">
     <div class="section-head"><h2>주장</h2><span class="n">{{ claims | length }}</span><span class="hint">이런 주장을 할 때 인용된 문헌</span></div>
-    <div class="card"><div class="claims">{% for c in claims %}{{ claim_item(c) }}{% endfor %}</div></div>
+    <div class="card"><div class="claims">{% for c in claims %}{{ claim_item(c, scope=scope_path) }}{% endfor %}</div></div>
   </section>
   {% endif %}
 

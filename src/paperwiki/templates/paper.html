@@ -20,10 +20,10 @@
   {% if pdf_name %}<div class="doc-meta"><span class="hint">원문</span><code class="path">{{ pdf_name }}</code></div>{% endif %}
   {% if read %}
   <div class="doc-meta" id="paper-projects">
-    <span class="hint">프로젝트</span>
+    <span class="hint">컬렉션</span>
     {% for p in projects %}{% if p.id in mine_projects %}<a class="chip proj" href="/papers?kind=read&amp;project={{ p.id }}">{{ p.name }}</a>{% endif %}{% endfor %}
     {% if not mine_projects %}<span class="hint">{{ "미분류" if projects else "아직 없음" }}</span>{% endif %}
-    <button class="link-btn" type="button" id="projects-open">{{ "바꾸기" if projects else "프로젝트 만들기" }}</button>
+    <button class="link-btn" type="button" id="projects-open">{{ "바꾸기" if projects else "컬렉션 만들기" }}</button>
   </div>
   {% endif %}
   <div class="actions">
@@ -44,12 +44,12 @@
 {% if read %}
 <dialog id="projects-dialog">
   <div class="dlg">
-    <h2>이 논문의 프로젝트</h2>
-    <p class="desc">여러 프로젝트에 넣을 수 있습니다. 이 논문이 인용한 문헌과 주장도 그 프로젝트에서 함께 보입니다.</p>
+    <h2>이 논문의 컬렉션</h2>
+    <p class="desc">여러 컬렉션에 넣을 수 있습니다. 이 논문이 인용한 문헌과 주장도 그 컬렉션에서 함께 보입니다.</p>
     <div class="check-list" id="projects-list">
       {% for p in projects %}<label class="check"><input type="checkbox" value="{{ p.id }}"{% if p.id in mine_projects %} checked{% endif %}><span>{{ p.name }}</span></label>{% endfor %}
     </div>
-    <div class="inline" style="margin-top: 16px"><input class="input" id="projects-new-name" maxlength="60" autocomplete="off" placeholder="새 프로젝트 이름" aria-label="새 프로젝트 이름"><button class="btn" type="button" id="projects-new">추가</button></div>
+    <div class="inline" style="margin-top: 16px"><input class="input" id="projects-new-name" maxlength="60" autocomplete="off" placeholder="새 컬렉션 이름" aria-label="새 컬렉션 이름"><button class="btn" type="button" id="projects-new">추가</button></div>
     <div class="dlg-actions">
       <span class="spacer"></span>
       <button class="btn" type="button" data-close>취소</button>

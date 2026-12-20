@@ -560,7 +560,7 @@ def propose(vault: Vault, draft_id: str, text: str | None = None, zotero=None, l
         draft = new_draft(draft_id, meta)
         if earlier:
             draft["created"] = earlier.get("created", draft["created"])
-            if "projects" in earlier:  # 검토안을 다시 만들어도 골라 둔 프로젝트는 남는다
+            if "projects" in earlier:  # 검토안을 다시 만들어도 골라 둔 컬렉션은 남는다
                 draft["projects"] = earlier["projects"]
         draft.update(
             paper_id=job.get("paper_id"),
@@ -956,7 +956,7 @@ def approve(vault: Vault, draft_id: str, body: dict | None = None) -> dict:
         if previous:  # 다시 분석할 때 Zotero 가 꺼져 있었다고 기존 연결이 사라지면 안 된다
             for key in ("zotero_key", "attachment_key", "zotero_pdf", "biblio"):
                 paper[key] = paper[key] or previous.get(key)
-        # 프로젝트: 검토 화면에서 고른 것 → 검토안에 적힌 것 → (다시 등록하는 논문이면) 지금까지의 것. 논문은 여기서 새로 만들어지므로 이어받지 않으면 사라진다
+        # 컬렉션: 검토 화면에서 고른 것 → 검토안에 적힌 것 → (다시 등록하는 논문이면) 지금까지의 것. 논문은 여기서 새로 만들어지므로 이어받지 않으면 사라진다
         if "projects" in body:
             wanted = body["projects"]
         elif "projects" in pending:
@@ -1034,7 +1034,7 @@ def delete_paper(vault: Vault, paper_id: str) -> dict:
             vault.delete_paper(paper_id)
         elif cited_by:
             kept = True
-            paper.pop("projects", None)  # 프로젝트는 읽은 논문에만 붙는다
+            paper.pop("projects", None)  # 컬렉션은 읽은 논문에만 붙는다
             vault.save_paper({**paper, "kind": "cited", "pdf": None, "summary": "", "claims": [], "updated": now_iso()})
         else:
             vault.delete_paper(paper_id)
@@ -1476,11 +1476,11 @@ def delete_keyword(vault: Vault, node_id: str) -> None:
         render.sync(vault)
 
 
-# ── 프로젝트 ──────────────────────────────────────────────────────────────
+# ── 컬렉션 ──────────────────────────────────────────────────────────────
 #
-# 프로젝트는 읽은 논문에 붙이는 표시다 (한 논문이 여러 프로젝트에 들 수 있다). 인용 문헌 · 주장 · 주제는 따로 지정하지 않고
-# '그 프로젝트의 논문이 인용한 것'으로 따라온다 (render.scope_papers). 키워드 체계와 위키 정리는 위키 전체가 함께 쓴다.
-# 논문 쪽에는 이름이 아니라 id 를 적는다 — 프로젝트 이름을 바꿔도 논문 파일은 바뀌지 않는다.
+# 컬렉션은 읽은 논문에 붙이는 표시다 (한 논문이 여러 컬렉션에 들 수 있다). 인용 문헌 · 주장 · 주제는 따로 지정하지 않고
+# '그 컬렉션의 논문이 인용한 것'으로 따라온다 (render.scope_papers). 키워드 체계와 위키 정리는 위키 전체가 함께 쓴다.
+# 논문 쪽에는 이름이 아니라 id 를 적는다 — 컬렉션 이름을 바꿔도 논문 파일은 바뀌지 않는다.
 
 UNFILED = render.UNFILED
 _RESERVED_PROJECT_NAMES = {norm(x) for x in ("전체", "미분류", "all", "none", UNFILED)}
@@ -1489,19 +1489,19 @@ _RESERVED_PROJECT_NAMES = {norm(x) for x in ("전체", "미분류", "all", "none
 def _project_name(name, projects: dict, own: str | None = None) -> str:
     name = re.sub(r"\s+", " ", str(name or "")).strip()
     if not name:
-        raise WikiError("프로젝트 이름이 비어 있습니다.")
+        raise WikiError("컬렉션 이름이 비어 있습니다.")
     if len(name) > 60:
-        raise WikiError("프로젝트 이름은 60자까지 쓸 수 있습니다.")
+        raise WikiError("컬렉션 이름은 60자까지 쓸 수 있습니다.")
     if norm(name) in _RESERVED_PROJECT_NAMES:
-        raise WikiError(f"'{name}' 은 프로젝트 이름으로 쓸 수 없습니다.")
+        raise WikiError(f"'{name}' 은 컬렉션 이름으로 쓸 수 없습니다.")
     other = next((p for p in projects.values() if norm(p["name"]) == norm(name) and p["id"] != own), None)
     if other:
-        raise WikiError(f"'{other['name']}' 프로젝트가 이미 있습니다.")
+        raise WikiError(f"'{other['name']}' 컬렉션이 이미 있습니다.")
     return name
 
 
 def resolve_project(vault: Vault, key) -> str | None:
-    """화면 · 명령에서 받은 값(프로젝트 id · 이름 · none)을 범위 값으로: 프로젝트 id, UNFILED, 또는 None(위키 전체)."""
+    """화면 · 명령에서 받은 값(컬렉션 id · 이름 · none)을 범위 값으로: 컬렉션 id, UNFILED, 또는 None(위키 전체)."""
     key = str(key or "").strip()
     if not key or norm(key) in ("all", norm("전체")):
         return None
@@ -1513,7 +1513,7 @@ def resolve_project(vault: Vault, key) -> str | None:
     hit = next((p["id"] for p in projects.values() if norm(p["name"]) == norm(key)), None)
     if not hit:
         names = ", ".join(p["name"] for p in projects.values()) or "아직 없음"
-        raise WikiError(f"'{key}' 프로젝트를 찾을 수 없습니다. (지금 있는 프로젝트: {names})")
+        raise WikiError(f"'{key}' 컬렉션을 찾을 수 없습니다. (지금 있는 컬렉션: {names})")
     return hit
 
 
@@ -1524,7 +1524,7 @@ def scoped(vault: Vault, project: str | None) -> dict[str, dict]:
 
 
 def projects_view(vault: Vault) -> dict:
-    """프로젝트 목록과 프로젝트마다의 읽은 논문 수, 어느 프로젝트에도 들지 않은 읽은 논문 수."""
+    """컬렉션 목록과 컬렉션마다의 읽은 논문 수, 어느 컬렉션에도 들지 않은 읽은 논문 수."""
     projects = vault.projects()
     counts = {pid: 0 for pid in projects}
     unfiled = 0
@@ -1556,7 +1556,7 @@ def update_project(vault: Vault, project_id: str, *, name=None, description=None
         projects = vault.projects()
         project = projects.get(project_id)
         if not project:
-            raise WikiError("프로젝트를 찾을 수 없습니다.")
+            raise WikiError("컬렉션을 찾을 수 없습니다.")
         renamed = name is not None and _project_name(name, projects, project_id) != project["name"]
         if name is not None:
             project["name"] = _project_name(name, projects, project_id)
@@ -1564,17 +1564,17 @@ def update_project(vault: Vault, project_id: str, *, name=None, description=None
             project["description"] = _text(description, 500)
         vault.save_projects(projects)
         if renamed:
-            render.sync(vault)  # 논문 문서의 frontmatter 에 프로젝트 이름이 적혀 있다
+            render.sync(vault)  # 논문 문서의 frontmatter 에 컬렉션 이름이 적혀 있다
         return project
 
 
 def delete_project(vault: Vault, project_id: str) -> dict:
-    """프로젝트를 없앤다. 논문과 주장은 그대로 두고, 논문에서 이 프로젝트 표시만 뗀다."""
+    """컬렉션을 없앤다. 논문과 주장은 그대로 두고, 논문에서 이 컬렉션 표시만 뗀다."""
     with vault.lock:
         vault.check_readable()
         projects = vault.projects()
         if project_id not in projects:
-            raise WikiError("프로젝트를 찾을 수 없습니다.")
+            raise WikiError("컬렉션을 찾을 수 없습니다.")
         freed = 0
         for paper in vault.papers().values():
             if project_id in render.project_ids(paper):
@@ -1604,19 +1604,19 @@ def _read_paper(papers: dict, paper_id: str) -> dict:
     if not paper:
         raise WikiError(f"논문을 찾을 수 없습니다: {paper_id}")
     if not render.is_read(paper):
-        raise WikiError(f"{render.cite_short(paper)} 은(는) 인용 문헌입니다. 프로젝트는 읽은 논문에 지정하고, 인용 문헌은 그 논문을 따라갑니다.")
+        raise WikiError(f"{render.cite_short(paper)} 은(는) 인용 문헌입니다. 컬렉션은 읽은 논문에 지정하고, 인용 문헌은 그 논문을 따라갑니다.")
     return paper
 
 
 def set_paper_projects(vault: Vault, paper_id: str, project_ids) -> list[str]:
-    """읽은 논문 한 편이 드는 프로젝트를 통째로 정한다."""
+    """읽은 논문 한 편이 드는 컬렉션을 통째로 정한다."""
     with vault.lock:
         vault.check_readable()
         paper = _read_paper(vault.papers(), paper_id)
         projects = vault.projects()
         unknown = [i for i in (project_ids or []) if i not in projects]
         if unknown:
-            raise WikiError("없는 프로젝트가 섞여 있습니다. 화면을 새로 고친 뒤 다시 골라 주세요.")
+            raise WikiError("없는 컬렉션이 섞여 있습니다. 화면을 새로 고친 뒤 다시 골라 주세요.")
         ids = render.project_ids({"projects": list(project_ids or [])}, projects)
         if ids != render.project_ids(paper):
             _write_projects(vault, paper, ids)
@@ -1625,11 +1625,11 @@ def set_paper_projects(vault: Vault, paper_id: str, project_ids) -> list[str]:
 
 
 def assign_project(vault: Vault, project_id: str, paper_ids, on: bool = True) -> dict:
-    """읽은 논문 여러 편을 한 프로젝트에 넣거나(on) 뺀다."""
+    """읽은 논문 여러 편을 한 컬렉션에 넣거나(on) 뺀다."""
     with vault.lock:
         vault.check_readable()
         if project_id not in vault.projects():
-            raise WikiError("프로젝트를 찾을 수 없습니다.")
+            raise WikiError("컬렉션을 찾을 수 없습니다.")
         papers = vault.papers()
         targets = [_read_paper(papers, pid) for pid in dict.fromkeys(paper_ids or [])]
         if not targets:
@@ -1706,14 +1706,14 @@ def set_reading_skip(vault: Vault, paper_id: str, skip: bool) -> dict:
 # ── 통계·인사이트·검색 ─────────────────────────────────────────────────
 
 
-def stats(vault: Vault) -> dict:
-    papers, onto = vault.papers(), vault.ontology()
-    read = sum(1 for p in papers.values() if render.is_read(p))
+def stats(vault: Vault, project: str | None = None) -> dict:
+    """위키의 크기. project(resolve_project 의 값)를 주면 그 컬렉션 안에서 센다 (키워드는 주장이 있는 것만, 새 논문 · 검토 대기는 언제나 위키 전체)."""
+    papers, onto = scoped(vault, project), vault.ontology()
     return {
-        "papers": read,
-        "cited": len(papers) - read,
+        "papers": sum(1 for p in papers.values() if render.in_scope(p)),
+        "cited": sum(1 for p in papers.values() if not render.is_read(p)),
         "claims": len(render.claim_groups(papers)),
-        "keywords": len(onto.nodes),
+        "keywords": len(render.build_usage(papers, onto)) if project else len(onto.nodes),
         "pending": len(vault.pending_all()),
         "new_pdfs": len(library.list_new(vault)),
     }
@@ -1739,8 +1739,8 @@ def reference(paper: dict) -> dict:
 def paper_rows(vault: Vault, project: str | None = None) -> list[dict]:
     """위키의 모든 문헌과, 각 문헌이 인용된 정도 (목록 화면·명령 공용).
 
-    project(resolve_project 의 값)를 주면 그 프로젝트의 읽은 논문과 그 논문들이 인용한 문헌만, 그 안에서 센 값으로 나온다.
-    member 는 그 범위에 든 읽은 논문인지 (프로젝트 밖의 읽은 논문이 인용 문헌으로 따라온 것이면 False).
+    project(resolve_project 의 값)를 주면 그 컬렉션의 읽은 논문과 그 논문들이 인용한 문헌만, 그 안에서 센 값으로 나온다.
+    member 는 그 범위에 든 읽은 논문인지 (컬렉션 밖의 읽은 논문이 인용 문헌으로 따라온 것이면 False).
     """
     papers, onto = scoped(vault, project), vault.ontology()
     known = set(vault.projects())
@@ -1791,10 +1791,13 @@ def _entry_json(entry: dict, papers: dict, onto: Ontology) -> dict:
     }
 
 
-def insights(vault: Vault, limit: int = 30) -> dict:
-    """위키에서 눈여겨볼 것: 여러 논문이 인용한 문헌, 여러 방향으로 인용된 문헌, 여러 논문이 같은 주장에 인용한 문헌."""
-    papers, onto = vault.papers(), vault.ontology()
-    rows = paper_rows(vault)
+def insights(vault: Vault, limit: int = 30, project: str | None = None) -> dict:
+    """위키에서 눈여겨볼 것: 여러 논문이 인용한 문헌, 여러 방향으로 인용된 문헌, 여러 논문이 같은 주장에 인용한 문헌.
+
+    project(resolve_project 의 값)를 주면 그 컬렉션의 논문들 사이에서만 센다.
+    """
+    papers, onto = scoped(vault, project), vault.ontology()
+    rows = paper_rows(vault, project)
     names = lambda ids: [onto.nodes[k]["name"] for k in ids if k in onto.nodes]  # noqa: E731
 
     def top(key: str) -> list[dict]:
@@ -1818,7 +1821,7 @@ def search(vault: Vault, query: str, limit: int = 40, project: str | None = None
     """키워드·주장·문헌을 한 번에 찾는다. 모든 검색어가 포함된 항목만 나온다.
 
     주장은 '같은 주장'끼리 묶여 나오고, 주장마다 인용된 문헌(cites)과 그 주장을 한 논문(sources)이 붙는다.
-    project(resolve_project 의 값)를 주면 그 프로젝트의 논문이 한 주장과 그 논문들이 인용한 문헌 안에서만 찾는다.
+    project(resolve_project 의 값)를 주면 그 컬렉션의 논문이 한 주장과 그 논문들이 인용한 문헌 안에서만 찾는다.
     """
     tokens = norm(query).split()
     papers, onto = scoped(vault, project), vault.ontology()

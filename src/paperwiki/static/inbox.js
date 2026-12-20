@@ -43,10 +43,11 @@
   });
   paintChoice();
 
-  // 등록되면 들어갈 프로젝트 (프로젝트가 있을 때만 고르는 칸이 있다)
+  // 등록되면 들어갈 컬렉션 (컬렉션이 있을 때만 고르는 칸이 있다)
   const projectSel = $("#project");
   if (projectSel) {
-    const last = localStorage.getItem("pw-upload-project") || "";
+    // 컬렉션 홈에서 [논문 넣기]로 왔으면 그 컬렉션, 아니면 지난번에 고른 것
+    const last = new URLSearchParams(location.search).get("project") || localStorage.getItem("pw-upload-project") || "";
     if ([...projectSel.options].some((o) => o.value === last)) projectSel.value = last;
     projectSel.addEventListener("change", () => localStorage.setItem("pw-upload-project", projectSel.value));
   }

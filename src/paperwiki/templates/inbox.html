@@ -31,8 +31,8 @@
       </div>
       {% if projects %}
       <div class="drop-option">
-        <div class="label">프로젝트</div>
-        <select class="input input-sm" id="project" aria-label="등록되면 들어갈 프로젝트" title="등록되면 이 프로젝트에 들어갑니다. 검토 화면에서 바꿀 수 있습니다.">
+        <div class="label">컬렉션</div>
+        <select class="input input-sm" id="project" aria-label="등록되면 들어갈 컬렉션" title="등록되면 이 컬렉션에 들어갑니다. 검토 화면에서 바꿀 수 있습니다.">
           <option value="">정하지 않음</option>
           {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
         </select>

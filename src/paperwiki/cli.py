@@ -19,7 +19,7 @@
       paperwiki show "<키워드 | @citekey>"   문서 한 개
       paperwiki tree / papers / insights    키워드 온톨로지 / 문헌 목록 / 여러 번·여러 방향으로 인용된 문헌
       paperwiki next [--top 10]             다음에 읽을 문헌: 많이 인용됐지만 원문은 아직 읽지 않은 문헌
-      paperwiki project [add|assign|remove|rename|delete]   읽은 논문을 프로젝트로 나눠 두기 (search · papers · next 는 --project 로 좁힌다)
+      paperwiki collection [add|assign|remove|rename|delete]   읽은 논문을 컬렉션으로 나눠 두기 (search · papers · next · tree · insights 는 --collection 으로 좁힌다)
 
     관리
       paperwiki                             웹 화면 (탐색·시각화·설정)
@@ -559,14 +559,17 @@ def cmd_show(args) -> int:
     return 0
 
 
-def cmd_tree(_args) -> int:
-    from . import render
+def cmd_tree(args) -> int:
+    from . import render, wiki
 
     vault = _vault()
-    onto, papers = vault.ontology(), vault.papers()
+    scope = wiki.resolve_project(vault, args.project)
+    onto, papers = vault.ontology(), wiki.scoped(vault, scope)
     counts = render.subtree_counts(onto, render.build_usage(papers, onto))
     for depth, node in onto.walk():
         c = counts[node["id"]]
+        if scope and not c["claims"]:
+            continue
         alias = f" ({', '.join(node['aliases'])})" if node.get("aliases") else ""
         tail = f"  — 주장 {c['claims']}, 인용 문헌 {c['papers']}" if c["claims"] else ""
         print(f"{'  ' * depth}- {node['name']}{alias}{tail}")
@@ -632,7 +635,7 @@ def cmd_next(args) -> int:
 
 
 def cmd_project(args) -> int:
-    """프로젝트: 읽은 논문을 프로젝트로 나눠 둔다 (인용 문헌과 주장은 그 논문을 따라간다)."""
+    """컬렉션: 읽은 논문을 컬렉션으로 나눠 둔다 (인용 문헌과 주장은 그 논문을 따라간다)."""
     from . import wiki
 
     vault = _vault()
@@ -646,38 +649,39 @@ def cmd_project(args) -> int:
         for p in view["projects"]:
             print(f"- {p['name']} — 읽은 논문 {p['papers']}편" + (f"  ({p['description']})" if p.get("description") else ""))
         if not view["projects"]:
-            print('아직 프로젝트가 없습니다. 만들기: paperwiki project add "이름"')
+            print('아직 컬렉션이 없습니다. 만들기: paperwiki collection add "이름"')
         elif view["unfiled"]:
             print(f"- (미분류) — 읽은 논문 {view['unfiled']}편")
         return 0
     if not values:
-        sys.exit(f'프로젝트 이름이 필요합니다: paperwiki project {action} "이름" …')
+        sys.exit(f'컬렉션 이름이 필요합니다: paperwiki collection {action} "이름" …')
     if action == "add":
         project = wiki.add_project(vault, values[0], " ".join(values[1:]))
-        print(f"프로젝트를 만들었습니다: {project['name']}")
+        print(f"컬렉션을 만들었습니다: {project['name']}")
         return 0
     project_id = wiki.resolve_project(vault, values[0])
     if not project_id or project_id == wiki.UNFILED:
-        sys.exit("프로젝트 이름을 적어 주세요 (paperwiki project 로 목록을 봅니다).")
+        sys.exit("컬렉션 이름을 적어 주세요 (paperwiki collection 로 목록을 봅니다).")
     if action == "rename":
         if len(values) != 2:
-            sys.exit('이렇게 씁니다: paperwiki project rename "지금 이름" "새 이름"')
+            sys.exit('이렇게 씁니다: paperwiki collection rename "지금 이름" "새 이름"')
         print(f"이름을 바꿨습니다: {wiki.update_project(vault, project_id, name=values[1])['name']}")
     elif action == "delete":
         result = wiki.delete_project(vault, project_id)
-        print(f"프로젝트를 삭제했습니다. 논문 {result['papers']}편에서 표시를 뗐고, 논문과 주장은 그대로입니다.")
+        print(f"컬렉션을 삭제했습니다. 논문 {result['papers']}편에서 표시를 뗐고, 논문과 주장은 그대로입니다.")
     else:  # assign · remove
         if not keys:
-            sys.exit(f'넣거나 뺄 논문이 필요합니다: paperwiki project {action} "이름" @citekey …')
+            sys.exit(f'넣거나 뺄 논문이 필요합니다: paperwiki collection {action} "이름" @citekey …')
         result = wiki.assign_project(vault, project_id, keys, on=action == "assign")
-        print(f"읽은 논문 {result['changed']}편을 프로젝트{'에 넣었습니다' if action == 'assign' else '에서 뺐습니다'} (고른 {result['papers']}편 가운데).")
+        print(f"읽은 논문 {result['changed']}편을 컬렉션{'에 넣었습니다' if action == 'assign' else '에서 뺐습니다'} (고른 {result['papers']}편 가운데).")
     return 0
 
 
 def cmd_insights(args) -> int:
     from . import wiki
 
-    result = wiki.insights(_vault(), limit=args.limit)
+    vault = _vault()
+    result = wiki.insights(vault, limit=args.limit, project=wiki.resolve_project(vault, args.project))
     if args.json:
         _dump(result)
         return 0
@@ -1224,39 +1228,42 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("query", nargs="+")
     p.add_argument("--json", action="store_true", help="JSON 으로 출력")
     p.add_argument("--limit", type=int, default=15)
-    p.add_argument("--project", default="", help="이 프로젝트의 논문이 한 주장과 그 논문들이 인용한 문헌에서만 찾는다 (이름 또는 none = 미분류)")
+    p.add_argument("--collection", "--project", dest="project", metavar="이름", default="", help="이 컬렉션의 논문이 한 주장과 그 논문들이 인용한 문헌에서만 찾는다 (이름 또는 none = 미분류)")
     p.set_defaults(fn=cmd_search)
 
     p = sub.add_parser("show", help="키워드 또는 논문(@citekey) 문서 출력")
     p.add_argument("name", nargs="+")
     p.set_defaults(fn=cmd_show)
 
-    sub.add_parser("tree", help="키워드 온톨로지 출력").set_defaults(fn=cmd_tree)
+    p = sub.add_parser("tree", help="키워드 온톨로지 출력")
+    p.add_argument("--collection", "--project", dest="project", metavar="이름", default="", help="이 컬렉션의 주장이 있는 키워드만, 그 안에서 센 값으로 (이름 또는 none = 미분류)")
+    p.set_defaults(fn=cmd_tree)
 
     p = sub.add_parser("papers", help="위키의 문헌 목록 (읽은 논문 + 인용 문헌)")
     p.add_argument("--read", action="store_true", help="읽은 논문만")
     p.add_argument("--cited", action="store_true", help="인용 문헌만")
     p.add_argument("--sort", choices=["recent", "cited", "directions"], default="recent", help="recent 최근 읽은 순 · cited 많이 인용된 순 · directions 여러 방향으로 인용된 순")
-    p.add_argument("--project", default="", help="이 프로젝트의 읽은 논문과 그 논문들이 인용한 문헌만 (이름 또는 none = 미분류)")
+    p.add_argument("--collection", "--project", dest="project", metavar="이름", default="", help="이 컬렉션의 읽은 논문과 그 논문들이 인용한 문헌만 (이름 또는 none = 미분류)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_papers)
 
     p = sub.add_parser("next", help="다음에 읽을 문헌: 많이 인용됐지만 원문은 아직 읽지 않은 문헌")
     p.add_argument("--top", type=int, default=10, help="상위 몇 편 (기본 10, 0 이면 전부)")
-    p.add_argument("--project", default="", help="이 프로젝트 안에서 센다 (이름 또는 none = 미분류)")
+    p.add_argument("--collection", "--project", dest="project", metavar="이름", default="", help="이 컬렉션 안에서 센다 (이름 또는 none = 미분류)")
     p.add_argument("--skip", nargs="+", metavar="@citekey", help="구할 수 없거나 읽지 않을 문헌을 목록에서 뺀다 (문헌과 주장은 그대로)")
     p.add_argument("--unskip", nargs="+", metavar="@citekey", help="뺀 문헌을 목록에 다시 넣는다")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_next)
 
-    p = sub.add_parser("project", help="프로젝트: 읽은 논문을 프로젝트로 나눠 두기 (목록 · 만들기 · 넣기 · 빼기 · 이름 바꾸기 · 삭제)")
+    p = sub.add_parser("collection", aliases=["project"], help="컬렉션: 읽은 논문을 컬렉션으로 나눠 두기 (목록 · 만들기 · 넣기 · 빼기 · 이름 바꾸기 · 삭제)")
     p.add_argument("action", nargs="?", choices=["list", "add", "assign", "remove", "rename", "delete"], help='list(기본) · add "이름" · assign "이름" @citekey… · remove "이름" @citekey… · rename "이름" "새 이름" · delete "이름"')
-    p.add_argument("values", nargs="*", help="프로젝트 이름과, assign · remove 의 논문 인용 키")
+    p.add_argument("values", nargs="*", help="컬렉션 이름과, assign · remove 의 논문 인용 키")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_project)
 
     p = sub.add_parser("insights", help="여러 논문이 인용한 문헌 · 여러 방향으로 인용된 문헌 · 같은 주장에 함께 인용된 문헌")
     p.add_argument("--limit", type=int, default=30)
+    p.add_argument("--collection", "--project", dest="project", metavar="이름", default="", help="이 컬렉션의 논문들 사이에서만 센다 (이름 또는 none = 미분류)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_insights)
 

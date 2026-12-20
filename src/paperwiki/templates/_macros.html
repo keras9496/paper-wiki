@@ -20,18 +20,38 @@
 <button class="ask" type="button" data-copy="{{ text }}" title="눌러서 복사"><span class="ask-mark">Claude Code</span><span class="ask-text">{{ text }}</span><span class="ask-copy">복사</span></button>
 {%- endmacro -%}
 
+{#- 컬렉션 고르기 줄. base: 이 화면의 주소 (물음표를 포함해 넘길 수 있다), add: [+ 새 컬렉션] 을 붙일지 -#}
+{%- macro scope_bar(base, projects, unfiled, scope_id, add=false) -%}
+{%- if projects or add -%}
+{%- set join = "&" if "?" in base else "?" -%}
+<div class="project-bar" aria-label="컬렉션 고르기">
+  <span class="cite-label">컬렉션</span>
+  <div class="chips">
+    {% if projects %}
+    <a class="chip {{ 'on' if not scope_id }}" href="{{ base }}">위키 전체</a>
+    {% for p in projects %}<a class="chip {{ 'on' if scope_id == p.id }}" href="{{ base }}{{ join }}project={{ p.id }}"{% if p.description %} title="{{ p.description }}"{% endif %}>{{ p.name }} <span class="n">{{ p.papers }}</span></a>{% endfor %}
+    {% if unfiled %}<a class="chip {{ 'on' if scope_id == 'none' }}" href="{{ base }}{{ join }}project=none" title="어느 컬렉션에도 넣지 않은 읽은 논문">미분류 <span class="n">{{ unfiled }}</span></a>{% endif %}
+    {% endif %}
+    {% if add %}<a class="chip add" href="/papers?kind=read#new-collection">+ 새 컬렉션</a>{% endif %}
+  </div>
+  {%- if add and not projects %}<span class="hint">읽은 논문을 주제별 컬렉션으로 나눠 두면, 컬렉션마다 따로 만든 위키처럼 볼 수 있습니다.</span>{% endif %}
+</div>
+{%- endif -%}
+{%- endmacro -%}
+
 {#- 문헌 한 편: 누르면 그 문헌이 인용된 주장들로 넘어간다. n = 이 주장에 이 문헌을 인용한 논문 수 -#}
 {%- macro work(p, n=1) -%}
 <a class="work{{ ' read' if p.read }}" href="/wiki/p/{{ p.id }}" title="{{ p.title }}{% if p.sources > 1 %} · 위키에서 논문 {{ p.sources }}편이 인용{% endif %}">{{ p.cite }}{% if n > 1 %}<span class="x" title="이 주장에 논문 {{ n }}편이 이 문헌을 인용">×{{ n }}</span>{% elif p.sources > 1 %}<span class="x dim" title="위키에서 논문 {{ p.sources }}편이 인용">{{ p.sources }}</span>{% endif %}</a>
 {%- endmacro -%}
 
 {#- 주장 한 개(같은 주장 묶음): 주장 문장 → 인용된 문헌 → 그렇게 인용한 논문(출처)과 원문 인용문 -#}
-{%- macro claim_item(c, show_keywords=true, current=None, cited_label="인용 문헌", source_label="출처") -%}
+{#- scope: 컬렉션으로 좁혀 보는 중이면 "?project=…" — 키워드로 넘어가도 그 컬렉션이 이어진다 -#}
+{%- macro claim_item(c, show_keywords=true, current=None, cited_label="인용 문헌", source_label="출처", scope="") -%}
 <div class="claim">
   <div class="claim-meta">
     <span class="type {{ c.type }}">{{ type_labels.get(c.type, c.type) }}</span>
     {%- if c.shared > 1 %}<span class="badge wait" title="서로 다른 논문이 같은 주장을 했습니다">논문 {{ c.shared }}편이 같은 주장</span>{% endif -%}
-    {%- if c.via %}<a class="chip" href="/wiki/k/{{ c.via.id }}" title="하위 키워드에 정리된 주장">{{ c.via.name }}</a>{% endif -%}
+    {%- if c.via %}<a class="chip" href="/wiki/k/{{ c.via.id }}{{ scope }}" title="하위 키워드에 정리된 주장">{{ c.via.name }}</a>{% endif -%}
   </div>
   <p class="claim-statement">{{ c.statement }}</p>
   {%- if c.cites %}
@@ -48,7 +68,7 @@
   <blockquote class="claim-quote">{% if c.quote %}“{{ c.quote }}”{% endif %}{% if c.location %}<span class="loc">{{ c.location }}</span>{% endif %}</blockquote>
   {%- endif %}
   {%- if show_keywords and c.keywords %}
-  <div class="chips">{% for k in c.keywords %}{% if k.id != current %}<a class="chip" href="/wiki/k/{{ k.id }}">{{ k.name }}</a>{% endif %}{% endfor %}</div>
+  <div class="chips">{% for k in c.keywords %}{% if k.id != current %}<a class="chip" href="/wiki/k/{{ k.id }}{{ scope }}">{{ k.name }}</a>{% endif %}{% endfor %}</div>
   {%- endif %}
 </div>
 {%- endmacro -%}

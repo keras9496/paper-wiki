@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon %}
+{% from "_macros.html" import icon, scope_bar %}
 {% block title %}키워드 — Paper Wiki{% endblock %}
 
 {% macro branch(nodes, depth) %}
@@ -7,7 +7,7 @@
 <li class="{{ 'open' if depth < 1 }}" data-text="{{ (n.name ~ ' ' ~ n.aliases | join(' ')) | lower }}">
   <div class="node {{ 'dim' if not n.claims }}">
     {% if n.children %}<button class="twist" type="button" aria-label="하위 키워드 펼치기">{{ icon("chev") }}</button>{% else %}<span class="leaf-dot"></span>{% endif %}
-    <a class="name" href="/wiki/k/{{ n.id }}">{{ n.name }}</a>
+    <a class="name" href="/wiki/k/{{ n.id }}{{ scope_path }}">{{ n.name }}</a>
     {% if n.aliases %}<span class="alias">{{ n.aliases | join(", ") }}</span>{% endif %}
     <span class="cnt">{% if n.claims %}주장 {{ n.claims }} · 문헌 {{ n.papers }}{% endif %}</span>
   </div>
@@ -18,9 +18,10 @@
 
 {% block content %}
 <header class="page-head">
-  <div class="eyebrow">키워드</div>
-  <h1>키워드 온톨로지</h1>
-  <p class="lead">주장이 정리되는 키워드의 계층입니다. 키워드를 열면 그 주제의 주장과, 주장마다 인용된 문헌을 볼 수 있습니다.</p>
+  <div class="eyebrow">키워드{% if scope_name %} · {{ scope_name }}{% endif %}</div>
+  <h1>{{ "이 컬렉션의 키워드" if scope_id else "키워드 온톨로지" }}</h1>
+  <p class="lead">{% if scope_id %}이 컬렉션의 논문이 한 주장이 정리된 키워드만 보입니다. 숫자도 이 컬렉션 안에서 센 것입니다. 키워드 체계 자체는 위키 전체가 함께 씁니다.{% else %}주장이 정리되는 키워드의 계층입니다. 키워드를 열면 그 주제의 주장과, 주장마다 인용된 문헌을 볼 수 있습니다.{% endif %}</p>
+  {{ scope_bar("/wiki", projects, unfiled, scope_id) }}
   <div class="actions">
     <input class="input" id="tree-filter" type="search" placeholder="이름·별칭으로 걸러 보기" autocomplete="off" style="max-width: 300px" aria-label="키워드 걸러 보기">
     <button class="btn" id="tree-toggle" type="button">모두 펼치기</button>
@@ -28,7 +29,10 @@
   </div>
 </header>
 
-<div class="card">
+{% if scope_id and not tree %}
+<div class="card empty"><h3>이 컬렉션에는 아직 주장이 없습니다</h3><p><a class="link" href="/papers?kind=read&amp;into={{ scope_id }}">읽은 논문</a> 목록에서 논문을 골라 이 컬렉션에 넣으면, 그 논문의 주장이 정리된 키워드가 여기에 나타납니다.</p></div>
+{% endif %}
+<div class="card"{% if not tree %} hidden{% endif %}>
   <ul class="tree" id="tree">{{ branch(tree, 0) }}</ul>
   <div class="empty" id="tree-empty" hidden><h3>맞는 키워드가 없습니다</h3><p>다른 이름이나 별칭으로 찾아 보세요.</p></div>
 </div>

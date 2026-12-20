@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import claim_item, icon %}
+{% from "_macros.html" import claim_item, icon, scope_bar %}
 {% block title %}{{ node.name }} — Paper Wiki{% endblock %}
 {% block content %}
 <div id="keyword-page" data-id="{{ node.id }}" data-name="{{ node.name }}">
 <nav class="crumbs" aria-label="경로">
-  <a href="/wiki">키워드</a>
-  {% for c in crumbs %}<span>›</span><a href="/wiki/k/{{ c.id }}">{{ c.name }}</a>{% endfor %}
+  <a href="/wiki{{ scope_path }}">키워드</a>
+  {% for c in crumbs %}<span>›</span><a href="/wiki/k/{{ c.id }}{{ scope_path }}">{{ c.name }}</a>{% endfor %}
 </nav>
 <header class="page-head">
   <h1>{{ node.name }}</h1>
@@ -15,13 +15,18 @@
     <span>주장 <b>{{ counts.claims }}</b></span><span>인용 문헌 <b>{{ counts.papers }}</b></span><span>읽은 논문 <b>{{ counts.sources }}</b></span>
     {% if children %}<span class="hint">하위 키워드 포함 · 이 키워드에 직접 {{ counts.direct }}</span>{% endif %}
   </div>
+  {{ scope_bar("/wiki/k/" ~ node.id ~ ("?sub=1" if sub else ""), projects, unfiled, scope_id) }}
   <div class="actions">
     {% if children and counts.claims > counts.direct %}
-    <a class="btn btn-sm" href="?sub={{ 0 if sub else 1 }}">{{ "이 키워드의 주장만 보기" if sub else "하위 키워드의 주장도 함께 보기" }}</a>
+    <a class="btn btn-sm" href="?sub={{ 0 if sub else 1 }}{{ scope_q }}">{{ "이 키워드의 주장만 보기" if sub else "하위 키워드의 주장도 함께 보기" }}</a>
     {% endif %}
+    {% if scope_id %}
+    <span class="hint">이 컬렉션의 논문이 한 주장만 보입니다. 키워드는 위키 전체가 함께 쓰므로 편집 · 병합 · 삭제는 <a class="link" href="/wiki/k/{{ node.id }}">위키 전체</a>에서 합니다.</span>
+    {% else %}
     <button class="btn btn-sm" type="button" data-open="kw-edit">편집</button>
     <button class="btn btn-sm" type="button" data-open="kw-merge">다른 키워드로 병합</button>
     <button class="btn btn-ghost btn-danger btn-sm" id="kw-delete" type="button">삭제</button>
+    {% endif %}
   </div>
 </header>
 
@@ -43,13 +48,13 @@
 {% for type, items in groups.items() %}
 <section class="section">
   <div class="section-head"><h2>{{ type_labels.get(type, type) }}</h2><span class="n">{{ items | length }}</span></div>
-  <div class="card"><div class="claims">{% for c in items %}{{ claim_item(c, current=node.id) }}{% endfor %}</div></div>
+  <div class="card"><div class="claims">{% for c in items %}{{ claim_item(c, current=node.id, scope=scope_path) }}{% endfor %}</div></div>
 </section>
 {% else %}
 <div class="card empty">
-  <h3>{{ "아직 정리된 주장이 없습니다" if not children else "이 키워드에 직접 정리된 주장은 없습니다" }}</h3>
+  <h3>{{ "이 컬렉션에는 이 키워드의 주장이 없습니다" if scope_id and not counts.claims else "아직 정리된 주장이 없습니다" if not children else "이 키워드에 직접 정리된 주장은 없습니다" }}</h3>
   <p>논문을 등록하면, 그 논문이 문헌을 인용하며 한 주장 가운데 이 키워드에 해당하는 것이 여기에 모입니다.{% if children and counts.claims %} 하위 키워드에는 주장 {{ counts.claims }}개가 있습니다.{% endif %}</p>
-  {% if children and counts.claims %}<a class="btn" href="?sub=1">하위 키워드의 주장 보기</a>{% endif %}
+  {% if children and counts.claims %}<a class="btn" href="?sub=1{{ scope_q }}">하위 키워드의 주장 보기</a>{% endif %}
 </div>
 {% endfor %}
 
@@ -58,7 +63,7 @@
   <div class="section-head"><h2>하위 키워드</h2><span class="n">{{ children | length }}</span></div>
   <div class="card flush rows">
     {% for c in children %}
-    <a class="row" href="/wiki/k/{{ c.id }}">
+    <a class="row" href="/wiki/k/{{ c.id }}{{ scope_path }}">
       <div class="grow"><div class="title">{{ c.name }}</div>{% if c.description %}<div class="sub">{{ c.description }}</div>{% endif %}</div>
       <div class="side">{% if c.claims %}주장 {{ c.claims }} · 문헌 {{ c.papers }}{% else %}비어 있음{% endif %}</div>
     </a>
@@ -70,7 +75,7 @@
 {% if related %}
 <section class="section">
   <div class="section-head"><h2>같은 문헌이 인용된 다른 키워드</h2><span class="hint">이 키워드의 문헌 가운데 그 키워드에서도 인용된 문헌 수</span></div>
-  <div class="chips">{% for r in related %}<a class="chip" href="/wiki/k/{{ r.id }}">{{ r.name }} <span class="n">{{ r.n }}</span></a>{% endfor %}</div>
+  <div class="chips">{% for r in related %}<a class="chip" href="/wiki/k/{{ r.id }}{{ scope_path }}">{{ r.name }} <span class="n">{{ r.n }}</span></a>{% endfor %}</div>
 </section>
 {% endif %}
 

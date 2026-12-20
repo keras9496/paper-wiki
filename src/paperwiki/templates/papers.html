@@ -5,30 +5,31 @@
   <div class="eyebrow">문헌{% if scope_name %} · {{ scope_name }}{% endif %}</div>
   {% if kind == "next" %}
   <h1>다음에 읽을 문헌</h1>
-  <p class="lead">{{ "이 프로젝트의 논문들이" if scope_id else "읽은 논문들이" }} 많이 인용했지만 원문은 아직 읽지 않은 문헌입니다. 원문을 구해 넣으면 그 문헌을 인용한 주장을 원문과 대조할 수 있습니다. 순서는 인용한 논문 수 → 주장 수 → 인용된 방향 수입니다.</p>
+  <p class="lead">{{ "이 컬렉션의 논문들이" if scope_id else "읽은 논문들이" }} 많이 인용했지만 원문은 아직 읽지 않은 문헌입니다. 원문을 구해 넣으면 그 문헌을 인용한 주장을 원문과 대조할 수 있습니다. 순서는 인용한 논문 수 → 주장 수 → 인용된 방향 수입니다.</p>
   {% else %}
-  <h1>{{ "이 프로젝트의 문헌" if scope_id else "위키에 있는 문헌" }}</h1>
-  <p class="lead">{% if scope_id %}{{ "어느 프로젝트에도 넣지 않은" if scope_id == "none" else "이 프로젝트에 넣은" }} 읽은 논문과, 그 논문들이 인용한 문헌입니다. 숫자는 이 범위 안에서 센 것입니다.{% else %}읽은 논문과, 그 논문들이 인용한 문헌입니다. 많이 인용된 순이나 여러 방향으로 인용된 순으로 보면, 어떤 문헌이 어떤 주장에 쓰이는지 감을 잡을 수 있습니다.{% endif %}</p>
+  <h1>{{ "이 컬렉션의 문헌" if scope_id else "위키에 있는 문헌" }}</h1>
+  <p class="lead">{% if scope_id %}{{ "어느 컬렉션에도 넣지 않은" if scope_id == "none" else "이 컬렉션에 넣은" }} 읽은 논문과, 그 논문들이 인용한 문헌입니다. 숫자는 이 범위 안에서 센 것입니다.{% else %}읽은 논문과, 그 논문들이 인용한 문헌입니다. 많이 인용된 순이나 여러 방향으로 인용된 순으로 보면, 어떤 문헌이 어떤 주장에 쓰이는지 감을 잡을 수 있습니다.{% endif %}</p>
   {% endif %}
 
   <div class="project-bar" id="project-bar" data-scope="{{ scope_id }}" data-scope-name="{{ scope_name }}">
-    <span class="cite-label">프로젝트</span>
+    <span class="cite-label">컬렉션</span>
     <div class="chips">
       {% if projects %}
       <a class="chip {{ 'on' if not scope_id }}" href="/papers?kind={{ kind }}">전체</a>
       {% for p in projects %}<a class="chip {{ 'on' if scope_id == p.id }}" href="/papers?kind={{ kind }}&amp;project={{ p.id }}"{% if p.description %} title="{{ p.description }}"{% endif %}>{{ p.name }} <span class="n">{{ p.papers }}</span></a>{% endfor %}
-      {% if unfiled %}<a class="chip {{ 'on' if scope_id == 'none' }}" href="/papers?kind={{ kind }}&amp;project=none" title="어느 프로젝트에도 넣지 않은 읽은 논문">미분류 <span class="n">{{ unfiled }}</span></a>{% endif %}
+      {% if unfiled %}<a class="chip {{ 'on' if scope_id == 'none' }}" href="/papers?kind={{ kind }}&amp;project=none" title="어느 컬렉션에도 넣지 않은 읽은 논문">미분류 <span class="n">{{ unfiled }}</span></a>{% endif %}
       {% endif %}
-      <button class="chip add" type="button" id="project-new">+ 새 프로젝트</button>
+      <button class="chip add" type="button" id="project-new">+ 새 컬렉션</button>
     </div>
     {% if scope_id and scope_id != "none" %}
     <span class="project-tools">
-      <a class="link-btn" href="/graph?project={{ scope_id }}">이 프로젝트의 지도</a>
+      <a class="link-btn" href="/?project={{ scope_id }}">이 컬렉션의 홈</a>
+      <a class="link-btn" href="/graph?project={{ scope_id }}">지도</a>
       <button class="link-btn" type="button" id="project-edit">이름 · 설명 바꾸기</button>
-      <button class="link-btn" type="button" id="project-delete">프로젝트 삭제</button>
+      <button class="link-btn" type="button" id="project-delete">컬렉션 삭제</button>
     </span>
     {% elif not projects %}
-    <span class="hint">읽은 논문을 프로젝트로 나눠 두면 문헌 · 지도 · 검색을 프로젝트별로 볼 수 있습니다.</span>
+    <span class="hint">읽은 논문을 컬렉션으로 나눠 두면 컬렉션마다 따로 만든 위키처럼 홈 · 키워드 · 문헌 · 지도 · 검색을 볼 수 있습니다.</span>
     {% endif %}
   </div>
 
@@ -71,10 +72,10 @@
         {% if kind == "next" %}<td class="num rank">{{ r.rank }}</td>{% endif %}
         <td>
           <div class="t-title"><a href="/wiki/p/{{ r.citekey }}">{{ r.title or r.citekey }}</a></div>
-          <div class="hint">{{ r.cite }}{% if r.venue %} · {{ r.venue }}{% endif %}{% if r.status == "read" %} · <span class="badge ok">읽은 논문 · 주장 {{ r.own_claims }}</span>{% if not r.member %} <span class="badge" title="이 프로젝트의 논문이 인용한, 다른 프로젝트의 읽은 논문입니다">이 프로젝트 밖</span>{% endif %}{% endif %}{% if r.pending %} · <a class="badge wait" href="/review/{{ r.pending }}">검토 대기 · 검토하기</a>{% endif %}</div>
+          <div class="hint">{{ r.cite }}{% if r.venue %} · {{ r.venue }}{% endif %}{% if r.status == "read" %} · <span class="badge ok">읽은 논문 · 주장 {{ r.own_claims }}</span>{% if not r.member %} <span class="badge" title="이 컬렉션의 논문이 인용한, 다른 컬렉션의 읽은 논문입니다">이 컬렉션 밖</span>{% endif %}{% endif %}{% if r.pending %} · <a class="badge wait" href="/review/{{ r.pending }}">검토 대기 · 검토하기</a>{% endif %}</div>
           {% if r.project_names and not (scope_id and r.project_names | length == 1 and r.member) %}<div class="chips proj">{% for name in r.project_names %}<span class="chip proj">{{ name }}</span>{% endfor %}</div>{% endif %}
         </td>
-        <td><div class="chips">{% for k in r.keywords %}<a class="chip" href="/wiki/k/{{ k.id }}">{{ k.name }}</a>{% endfor %}{% if r.more %}<span class="hint">+{{ r.more }}</span>{% endif %}</div></td>
+        <td><div class="chips">{% for k in r.keywords %}<a class="chip" href="/wiki/k/{{ k.id }}{{ scope_path }}">{{ k.name }}</a>{% endfor %}{% if r.more %}<span class="hint">+{{ r.more }}</span>{% endif %}</div></td>
         <td class="num">{% if r.cited_by > 1 %}<b>{{ r.cited_by }}</b>{% else %}{{ r.cited_by or "" }}{% endif %}</td>
         <td class="num">{{ r.cited_claims or "" }}</td>
         {% if kind == "next" %}
@@ -98,8 +99,8 @@
   <h3>읽을 문헌으로 남아 있는 것이 없습니다</h3>
   <p>인용 문헌을 모두 목록에서 뺐습니다. 아래에서 다시 넣을 수 있습니다.</p>
   {% elif scope_id and totals.all == 0 %}
-  <h3>{{ "모든 읽은 논문이 프로젝트에 들어 있습니다" if scope_id == "none" else "이 프로젝트에 아직 논문이 없습니다" }}</h3>
-  <p>{% if scope_id != "none" %}<a class="link" href="/papers?kind=read">읽은 논문</a> 목록에서 논문을 골라 이 프로젝트에 넣거나, 새 논문을 올릴 때 프로젝트를 고르세요.{% endif %}</p>
+  <h3>{{ "모든 읽은 논문이 컬렉션에 들어 있습니다" if scope_id == "none" else "이 컬렉션에 아직 논문이 없습니다" }}</h3>
+  <p>{% if scope_id != "none" %}<a class="link" href="/papers?kind=read&amp;into={{ scope_id }}">읽은 논문</a> 목록에서 논문을 골라 이 컬렉션에 넣거나, 새 논문을 올릴 때 컬렉션을 고르세요.{% endif %}</p>
   {% else %}
   <h3>{{ "아직 등록한 논문이 없습니다" if totals.all == 0 else "해당하는 문헌이 없습니다" }}</h3>
   <p>새 논문 화면에 PDF를 끌어다 놓으면 Claude Code가 뒤에서 읽고, 그 논문과 그 논문이 인용한 문헌이 검토를 거쳐 여기에 쌓입니다.</p>
@@ -125,10 +126,10 @@
 {% if pick %}
 <div class="bulk-bar" id="bulk-bar" hidden>
   <span><b id="bulk-n">0</b>편 선택</span>
-  <select class="input input-sm" id="bulk-project" aria-label="프로젝트">
-    {% for p in projects %}<option value="{{ p.id }}"{% if scope_id == p.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+  <select class="input input-sm" id="bulk-project" aria-label="컬렉션">
+    {% for p in projects %}<option value="{{ p.id }}"{% if (scope_id or into) == p.id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
   </select>
-  <button class="btn btn-sm btn-primary" type="button" id="bulk-add">이 프로젝트에 넣기</button>
+  <button class="btn btn-sm btn-primary" type="button" id="bulk-add">이 컬렉션에 넣기</button>
   <button class="btn btn-sm" type="button" id="bulk-remove">빼기</button>
   <button class="link-btn" type="button" id="bulk-clear">선택 해제</button>
 </div>
@@ -136,9 +137,9 @@
 
 <dialog id="project-dialog">
   <div class="dlg">
-    <h2 id="project-dialog-title">새 프로젝트</h2>
-    <p class="desc">프로젝트는 읽은 논문에 붙이는 표시입니다. 한 논문을 여러 프로젝트에 넣을 수 있고, 인용 문헌과 주장은 그 논문을 따라갑니다.</p>
-    <label class="field"><span>이름</span><input class="input" id="project-name" maxlength="60" autocomplete="off" placeholder="예: 학위논문 2장"></label>
+    <h2 id="project-dialog-title">새 컬렉션</h2>
+    <p class="desc">컬렉션은 읽은 논문에 붙이는 표시입니다. 한 논문을 여러 컬렉션에 넣을 수 있고, 인용 문헌과 주장은 그 논문을 따라갑니다.</p>
+    <label class="field"><span>이름</span><input class="input" id="project-name" maxlength="60" autocomplete="off" placeholder="예: 작업기억 훈련, 학위논문 2장"></label>
     <label class="field"><span>설명 (선택)</span><textarea class="input" id="project-desc" rows="2" maxlength="500"></textarea></label>
     <div class="dlg-actions">
       <span class="spacer"></span>

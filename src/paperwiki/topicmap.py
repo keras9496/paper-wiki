@@ -277,7 +277,7 @@ def reset_layout(vault: Vault) -> None:
 def _graph(papers: dict, onto: Ontology, cats: list[dict] | None = None, cat_of: dict[str, str] | None = None) -> dict:
     """문헌 묶음에서 지도의 재료를 만든다: 주장(근거 표) · 주제(노드, 좌표는 아직 없음) · 연결 · 분류.
 
-    cats · cat_of 를 주면 분류를 새로 정하지 않고 그것을 쓴다 (프로젝트로 좁힌 지도가 위키 전체와 같은 색을 쓰도록).
+    cats · cat_of 를 주면 분류를 새로 정하지 않고 그것을 쓴다 (컬렉션으로 좁힌 지도가 위키 전체와 같은 색을 쓰도록).
     """
     usage = render.build_usage(papers, onto)
     groups = render.claim_groups(papers)
@@ -406,9 +406,9 @@ def _positions(vault: Vault, graph: dict) -> dict[str, tuple[float, float]]:
 def export(vault: Vault, project: str | None = None) -> dict:
     """지도 화면이 읽는 전부: {"graph": 분류·주제·연결, "evidence": 주장·문헌}.
 
-    project(프로젝트 id 또는 render.UNFILED)를 주면 그 프로젝트의 논문이 한 주장만으로 만든 지도를 낸다.
-    좌표와 분류(색)는 위키 전체 지도의 것을 그대로 쓴다 — 프로젝트를 바꿔도 주제가 같은 자리에 있고,
-    저장된 배치(map.json)는 위키 전체 지도 하나뿐이어서 프로젝트를 오갈 때 서로 덮어쓰지 않는다.
+    project(컬렉션 id 또는 render.UNFILED)를 주면 그 컬렉션의 논문이 한 주장만으로 만든 지도를 낸다.
+    좌표와 분류(색)는 위키 전체 지도의 것을 그대로 쓴다 — 컬렉션을 바꿔도 주제가 같은 자리에 있고,
+    저장된 배치(map.json)는 위키 전체 지도 하나뿐이어서 컬렉션을 오갈 때 서로 덮어쓰지 않는다.
     """
     with vault.lock:
         papers, onto = vault.papers(), vault.ontology()
@@ -453,7 +453,7 @@ def export(vault: Vault, project: str | None = None) -> dict:
                 walk(member, 0)
             inside = [by_id[r["id"]] for r in rows if r["topic"]]
             if project and not inside:
-                continue  # 이 프로젝트에는 없는 분류 (색 번호는 위키 전체 지도의 것을 지킨다)
+                continue  # 이 컬렉션에는 없는 분류 (색 번호는 위키 전체 지도의 것을 지킨다)
             cat_works = set().union(*(works[x["id"]] for x in inside)) if inside else set()
             categories.append(
                 {

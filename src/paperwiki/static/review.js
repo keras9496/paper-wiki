@@ -4,7 +4,7 @@
   const root = $("#review");
   const KEY = encodeURIComponent(root.dataset.key);
   let draft;
-  let projects = []; // 위키의 프로젝트 목록 (등록되면 들어갈 프로젝트를 고른다)
+  let projects = []; // 위키의 컬렉션 목록 (등록되면 들어갈 컬렉션을 고른다)
   let nodes = [];
   let index = new Map();
   let refs = new Map(); // 참고문헌 번호 → 참고문헌
@@ -323,7 +323,7 @@
       h("hr"),
       projects.length
         ? [
-            h("h3", {}, "프로젝트"),
+            h("h3", {}, "컬렉션"),
             projects.map((p) =>
               h(
                 "label",
