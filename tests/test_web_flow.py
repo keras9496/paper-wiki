@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -82,6 +83,21 @@ def start(client, pdf: str, mode: str = "read", lang: str = "ko") -> dict:
     r = client.post("/api/jobs", json={"kind": "paper", "pdf": pdf, "mode": mode, "lang": lang})
     assert r.status_code == 200, r.text
     return runner.wait(r.json()["id"], timeout=60)
+
+
+class HeldClaude(FakeClaude):
+    """학습 자료를 만드는 데서 멈춰 있는 에이전트: 읽기는 끝났고 작업은 아직 도는 상태를 붙잡아 둔다."""
+
+    def __init__(self):
+        super().__init__()
+        self.read, self.go_on = threading.Event(), threading.Event()
+
+    def __call__(self, prompt, cwd, system, model, timeout, job=None):
+        if system == study.TUTOR_SYSTEM:
+            assert self.go_on.wait(60)
+        out = super().__call__(prompt, cwd, system, model, timeout, job)
+        self.read.set()
+        return out
 
 
 # ── 올리기 ────────────────────────────────────────────────────────────────
@@ -170,6 +186,46 @@ def test_login_expiring_mid_run_stops_the_job_and_retry_carries_on(client, tmp_p
     assert r.status_code == 200
     job = runner.wait(job["id"], timeout=60)
     assert job["state"] == "done" and job["result"]["review"]
+
+
+def test_a_paper_being_read_is_neither_offered_again_nor_disturbed(client, tmp_path, monkeypatch):
+    vault = open_vault(client)
+    data = pdf_bytes(tmp_path)
+    path = upload(client, data).json()["path"]
+    claude = HeldClaude()
+    monkeypatch.setattr(runner, "run_claude", claude)
+    job = client.post("/api/jobs", json={"kind": "paper", "pdf": path, "mode": "study", "lang": "ko"}).json()
+    try:
+        assert claude.read.wait(30)
+        assert client.get("/api/inbox").json()["new"] == []  # '정리하는 중'에 있으므로 새 PDF 목록에는 없다
+        assert "data-path=" not in client.get("/inbox").text  # 화면을 새로 열어도 마찬가지
+        assert upload(client, data, "또 넣음.pdf").json()["path"] == path  # 같은 파일을 또 끌어다 놓고 시작해도
+        again = client.post("/api/jobs", json={"kind": "paper", "pdf": path, "mode": "read"})
+        assert again.status_code == 409 and again.json()["code"] == "busy"
+        assert (library.work_dir(job["draft"]) / extract.PROPOSAL_FILE).exists()  # 이미 끝난 읽기 결과를 지우지 않는다
+    finally:
+        claude.go_on.set()
+    done = runner.wait(job["id"], timeout=60)
+    assert done["state"] == "done" and done["result"]["claims"] == 3, done
+    assert vault.pending(job["draft"]) and study.load(vault, job["draft"])
+
+
+def test_a_failed_job_is_not_retried_while_the_same_paper_is_read_anew(client, tmp_path, monkeypatch):
+    open_vault(client)
+    path = upload(client, pdf_bytes(tmp_path)).json()["path"]
+    monkeypatch.setattr(runner, "run_claude", FakeClaude(fail=runner.JobError("멈췄습니다.")))
+    failed = start(client, path)
+    assert failed["state"] == "failed" and [f["path"] for f in client.get("/api/inbox").json()["new"]] == [path]  # 실패하면 다시 시작할 수 있다
+    claude = HeldClaude()
+    monkeypatch.setattr(runner, "run_claude", claude)
+    job = client.post("/api/jobs", json={"kind": "paper", "pdf": path, "mode": "study", "lang": "ko"}).json()
+    try:
+        assert claude.read.wait(30)
+        r = client.post(f"/api/jobs/{failed['id']}/retry")
+        assert r.status_code == 409 and r.json()["code"] == "busy"
+    finally:
+        claude.go_on.set()
+    assert runner.wait(job["id"], timeout=60)["state"] == "done"
 
 
 def test_a_malformed_proposal_is_sent_back_once_to_be_fixed(client, tmp_path, monkeypatch):

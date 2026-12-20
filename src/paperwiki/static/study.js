@@ -15,10 +15,16 @@
   let cur = 0; // 지금 보는 파트 (0부터). 파트 수와 같으면 '마치며'
   let lang = "en";
   let watch = null; // 기다리는 작업 (채점 · 번역)
-  const saveTimers = new Map();
+  const saveTimers = new Map(); // 적었지만 아직 저장이 끝나지 않은 답: "파트:문항" → 타이머
 
   async function load(keepPlace) {
-    view = await api("GET", `/api/study/${KEY}`);
+    const fresh = await api("GET", `/api/study/${KEY}`);
+    for (const k of saveTimers.keys()) {
+      // 저장이 끝나지 않은 답은 화면의 글이 더 새것이다 (채점을 기다리며 다음 답을 적는 동안 결과가 오면 여기로 온다)
+      const [section, question] = k.split(":").map(Number);
+      fresh.sections[section - 1].answers[question - 1].text = view.sections[section - 1].answers[question - 1].text;
+    }
+    view = fresh;
     if (!keepPlace) {
       const last = Number(view.last) || 0;
       cur = last >= 1 && last <= view.sections.length ? last - 1 : firstOpen();
@@ -35,7 +41,14 @@
   // ── 그리기 ──
   function render() {
     const scrollY = window.scrollY;
+    const box = document.activeElement; // 답을 적던 중이면 다시 그린 뒤에도 그 자리에서 이어 적는다
+    const typing = box && box.id.startsWith("answer-") ? [box.id, box.selectionStart, box.selectionEnd] : null;
     fill(root, head(), toolbar(), notice(), h("div", { class: "study-grid" }, nav(), h("div", { class: "study-main" }, cur < view.sections.length ? part(view.sections[cur]) : finish())));
+    const again = typing && document.getElementById(typing[0]);
+    if (again) {
+      again.focus({ preventScroll: true });
+      again.setSelectionRange(typing[1], typing[2]);
+    }
     window.scrollTo(0, scrollY);
   }
 
@@ -206,29 +219,33 @@
 
   // ── 퀴즈 ──
   function quiz(sec) {
-    const answered = sec.answers.some((a) => (a.text || "").trim());
+    const gradeBtn = h("button", { class: "btn btn-sm", type: "button", onclick: (e) => grade(e.currentTarget, sec) }, `${aiName()}에게 채점받기`);
+    const gradeHint = h("span", { class: "hint" });
+    // 답을 적는 동안에도 부른다. 화면을 통째로 다시 그리면 글자 칸의 커서를 잃으므로 단추와 안내만 고친다.
+    const paintGrade = () => {
+      const answered = sec.answers.some((a) => (a.text || "").trim());
+      gradeBtn.disabled = !answered || !!(watch && watch.kind === "grade");
+      gradeHint.textContent = answered ? `적은 답을 ${aiName()}가 모범 답과 견주어 피드백을 줍니다 (이 컴퓨터의 ${engineName()}, 1~2분).` : `답을 하나 이상 적으면 ${aiName()}에게 채점받을 수 있습니다.`;
+    };
+    paintGrade();
     return h(
       "section",
       { class: "card study-quiz" },
       h("div", { class: "section-head" }, h("h3", {}, "떠올려 보기"), h("span", { class: "n" }, `${sec.quiz.length}문항`)),
       h("p", { class: "hint", style: "margin:-8px 0 16px" }, "본문을 보지 말고 기억나는 대로 적어 보세요. 떠올리려 애쓰는 순간이 기억을 남깁니다. 그다음 [정답 보기]로 비교합니다."),
-      sec.quiz.map((q, i) => quizItem(sec, q, i)),
-      h(
-        "div",
-        { class: "quiz-grade" },
-        h("button", { class: "btn btn-sm", type: "button", disabled: !answered || (watch && watch.kind === "grade"), onclick: (e) => grade(e.currentTarget, sec) }, `${aiName()}에게 채점받기`),
-        h("span", { class: "hint" }, answered ? `적은 답을 ${aiName()}가 모범 답과 견주어 피드백을 줍니다 (이 컴퓨터의 ${engineName()}, 1~2분).` : `답을 하나 이상 적으면 ${aiName()}에게 채점받을 수 있습니다.`),
-      ),
+      sec.quiz.map((q, i) => quizItem(sec, q, i, paintGrade)),
+      h("div", { class: "quiz-grade" }, gradeBtn, gradeHint),
     );
   }
 
-  function quizItem(sec, q, i) {
+  function quizItem(sec, q, i, onAnswer) {
     const a = sec.answers[i] || {};
     const shown = !!a.revealed;
-    const box = h("textarea", { class: "input", rows: 3, placeholder: "기억나는 대로 적어 보세요", value: a.text || "" });
+    const box = h("textarea", { class: "input", id: `answer-${sec.n}-${i + 1}`, rows: 3, placeholder: "기억나는 대로 적어 보세요", value: a.text || "" });
     box.addEventListener("input", () => {
       a.text = box.value;
       queueSave(sec.n, i + 1, box.value);
+      onAnswer();
     });
     const claude = a.claude;
     return h(
@@ -264,7 +281,11 @@
   function queueSave(section, question, text) {
     const k = `${section}:${question}`;
     clearTimeout(saveTimers.get(k));
-    saveTimers.set(k, setTimeout(() => { saveTimers.delete(k); saveAnswer(section, question, { text }); }, 700));
+    const timer = setTimeout(async () => {
+      const saved = await saveAnswer(section, question, { text });
+      if (saved && saveTimers.get(k) === timer) saveTimers.delete(k); // 저장하는 사이에 더 적었으면 새 타이머가 들어 있다
+    }, 700);
+    saveTimers.set(k, timer);
   }
 
   async function flushAnswers() {

@@ -8,7 +8,7 @@
   <div class="node {{ 'dim' if not n.claims }}">
     {% if n.children %}<button class="twist" type="button" aria-label="하위 키워드 펼치기">{{ icon("chev") }}</button>{% else %}<span class="leaf-dot"></span>{% endif %}
     <a class="name" href="/wiki/k/{{ n.id }}{{ scope_path }}">{{ n.name }}</a>
-    {% if n.aliases %}<span class="alias">{{ n.aliases | join(", ") }}</span>{% endif %}
+    {% if n.aliases %}<span class="alias" title="{{ n.aliases | join(', ') }}">{{ n.aliases | join(", ") }}</span>{% endif %}
     <span class="cnt">{% if n.claims %}주장 {{ n.claims }} · 문헌 {{ n.papers }}{% endif %}</span>
   </div>
   {% if n.children %}<ul>{{ branch(n.children, depth + 1) }}</ul>{% endif %}

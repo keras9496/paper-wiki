@@ -312,13 +312,11 @@
         ),
       ),
     );
-    const busyPaths = new Set(jobs.filter((j) => ACTIVE.includes(j.state)).map((j) => j.pdf));
-    const fresh = res.new.filter((f) => !busyPaths.has(f.path));
-    $("#new-section").hidden = !fresh.length;
-    $("#new-n").textContent = fresh.length;
+    $("#new-section").hidden = !res.new.length;
+    $("#new-n").textContent = res.new.length;
     fill(
       $("#new-list"),
-      fresh.map((f) =>
+      res.new.map((f) =>
         h(
           "div",
           { class: "row", dataset: { path: f.path, name: f.name } },

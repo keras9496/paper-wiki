@@ -329,7 +329,7 @@ def inbox_page(request: Request):
         request,
         "inbox.html",
         "inbox",
-        new=[_new_pdf_view(f) for f in library.list_new(vault)],
+        new=_new_pdfs(vault),
         queue=[{**_pending_row(d), "study": d["id"] in studies} for d in vault.pending_all()],
         pdf_dir=str(vault.pdf_dir),
         skill=integration.engine_skill(str(vault.root)),
@@ -792,12 +792,18 @@ def _new_pdf_view(f: dict) -> dict:
     return {**f, "detail": " · ".join(x for x in (folder, size, f["modified"]) if x)}
 
 
+def _new_pdfs(vault: Vault) -> list[dict]:
+    """정리를 기다리는 새 PDF. 지금 정리하고 있는 논문은 '정리하는 중'에 나오므로 여기서는 뺀다."""
+    running = runner.active_pdfs()
+    return [_new_pdf_view(f) for f in library.list_new(vault) if f["path"] not in running]
+
+
 @app.get("/api/inbox")
 def api_inbox():
     vault = need_vault()
     studies = {s["id"] for s in study.all_studies(vault)}
     return {
-        "new": [_new_pdf_view(f) for f in library.list_new(vault)],
+        "new": _new_pdfs(vault),
         "pending": [{**_pending_row(d), "study": d["id"] in studies} for d in vault.pending_all()],
     }
 

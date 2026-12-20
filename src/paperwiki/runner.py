@@ -406,6 +406,7 @@ def failed_reason(reply: str) -> str | None:
 # ── 작업 목록 ─────────────────────────────────────────────────────────────
 
 _lock = threading.RLock()
+_starting = threading.Lock()  # 논문은 한 편씩 준비한다: 같은 PDF 가 동시에 두 번 시작되면 작업 폴더를 함께 쓰게 된다
 _slots = threading.BoundedSemaphore(MAX_CLAUDE)
 _jobs: dict[str, dict] = {}
 _threads: dict[str, threading.Thread] = {}
@@ -508,6 +509,18 @@ def active_for(draft: str) -> dict | None:
     return None
 
 
+def active_pdfs() -> set[str]:
+    """지금 정리하고 있는 논문들의 PDF (위키 폴더 기준 경로)."""
+    _load()
+    with _lock:
+        return {j["pdf"] for j in _jobs.values() if j.get("kind") == "paper" and j.get("pdf") and j.get("state") in ACTIVE}
+
+
+def _refuse_if_active(draft: str | None) -> None:
+    if draft and active_for(draft):
+        raise RunnerError("이 논문은 이미 정리하고 있습니다. 끝날 때까지 기다려 주세요.", "busy")
+
+
 def _new(kind: str, **fields) -> dict:
     _load()
     job = {"id": "j" + secrets.token_hex(5), "kind": kind, "state": "queued", "step": "기다리는 중", "created": now_iso(), "parts": {}, "error": "", "hint": "", "result": {}, **fields}
@@ -556,6 +569,7 @@ def retry(job_id: str, vault: Vault) -> dict:
             raise RunnerError("작업을 찾을 수 없습니다.")
         if job.get("state") in ACTIVE:
             return snapshot(job)
+        _refuse_if_active(job.get("draft"))  # 같은 논문을 새로 시작해 두었으면 작업 폴더가 겹친다
     check_ready()
     with _lock:
         job.update(state="queued", step="기다리는 중", error="", hint="", finished=None, created=now_iso())
@@ -593,15 +607,14 @@ def start_paper(vault: Vault, source: str, mode: str = "read", lang: str = "ko",
     if lang not in study.LANGS:
         raise RunnerError("읽기 언어는 en · ko · both 가운데 하나입니다.")
     check_ready()
-    info = library.prepare(vault, source, again=again)  # 이미 등록된 논문이면 여기서 알려 준다 (LibraryError)
-    running = active_for(info["id"])
-    if running:
-        raise RunnerError("이 논문은 이미 정리하고 있습니다. 끝날 때까지 기다려 주세요.", "busy")
     parts = {"reader": "waiting"}
     if mode == "study":
         parts["tutor"] = "waiting"
-    title = Path(info["pdf"]).name
-    job = _new("paper", mode=mode, lang=lang, draft=info["id"], pdf=info["pdf"], title=title, pages=info.get("pages"), parts=parts, projects=list(projects or []))
+    with _starting:
+        path = library.resolve_source(vault, source)
+        _refuse_if_active(library.draft_id_of(library.sha256_file(path)))  # 준비하기 전에 본다: 준비는 작업 폴더에 있던 읽기 결과를 지운다
+        info = library.prepare(vault, str(path), again=again)  # 이미 등록된 논문이면 여기서 알려 준다 (LibraryError)
+        job = _new("paper", mode=mode, lang=lang, draft=info["id"], pdf=info["pdf"], title=Path(info["pdf"]).name, pages=info.get("pages"), parts=parts, projects=list(projects or []))
     return _launch(job, vault)
 
 

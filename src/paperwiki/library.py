@@ -368,6 +368,11 @@ def proposal_more(draft_id: str) -> list[str]:
     return out
 
 
+def draft_id_of(sha: str) -> str:
+    """PDF 의 내용으로 정하는 검토안 id. 작업 폴더의 이름이기도 하다 (같은 PDF 는 언제나 같은 id)."""
+    return "d" + sha[:12]
+
+
 def prepare(vault: Vault, source: str, again: bool = False, known_meta: dict | None = None) -> dict:
     """논문 한 편을 읽을 준비를 한다: PDF 를 저장소에 두고, 작업 폴더에 읽을 파일과 작업 지시문을 만든다.
 
@@ -383,7 +388,7 @@ def prepare(vault: Vault, source: str, again: bool = False, known_meta: dict | N
             f"이 PDF 는 이미 위키에 등록되어 있습니다: @{registered['id']} ({registered.get('title', '')}). "
             "다시 분석해 기존 내용을 바꾸려면 --again 을 붙여 주세요."
         )
-    draft_id = "d" + sha[:12]
+    draft_id = draft_id_of(sha)
     cleanup_work()
     work = work_dir(draft_id)
     work.mkdir(parents=True, exist_ok=True)
